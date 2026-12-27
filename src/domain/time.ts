@@ -40,17 +40,22 @@ export const periodKey = (ms: number, period: Period): string => {
 export const periodStart = (key: string): number =>
   Date.parse(`${key.length === 7 ? `${key}-01` : key}T00:00:00Z`) - OFFSET;
 
-export const recentPeriods = (
-  now: number,
-  period: Period,
-  count: number
+/** Every period key touched by the days `from`..`to` (both YYYY-MM-DD), oldest first. */
+export const periodsBetween = (
+  from: string,
+  to: string,
+  period: Period
 ): string[] => {
   const keys: string[] = [];
-  let cursor = now;
-  for (let i = 0; i < count; i += 1) {
-    const key = periodKey(cursor, period);
+  const first = periodKey(periodStart(from), period);
+  let key = periodKey(periodStart(to), period);
+  while (key >= first) {
     keys.unshift(key);
-    cursor = periodStart(key) - 1;
+    key = periodKey(periodStart(key) - 1, period);
   }
   return keys;
 };
+
+/** The YYYY-MM-DD day, in WIB, that is `days` before the one containing `ms`. */
+export const dayKey = (ms: number, days = 0): string =>
+  periodKey(ms - days * DAY, "daily");

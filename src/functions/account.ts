@@ -2,13 +2,24 @@ import { env } from "cloudflare:workers";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { loginEmail, NAME_HINT, NAME_PATTERN } from "@/domain/login";
 import { getAuth } from "@/server/auth";
 import { currentUser, requireOwner } from "./guard";
 
 const credentials = {
-  name: z.string().trim().min(1).max(60),
-  email: z.email(),
+  name: z.string().trim().regex(NAME_PATTERN, `Name must be ${NAME_HINT}`),
   password: z.string().min(8).max(100),
+};
+
+const assertNameFree = async (name: string, ownId = "") => {
+  const taken = await env.DB.prepare(
+    'SELECT 1 AS found FROM "user" WHERE email = ? AND id != ?'
+  )
+    .bind(loginEmail(name), ownId)
+    .first();
+  if (taken) {
+    throw new Error("That name is already taken");
+  }
 };
 
 const hasUsers = async () =>
@@ -33,13 +44,14 @@ export const setupOwner = createServerFn({ method: "POST" })
     if (!env.SETUP_TOKEN || data.token !== env.SETUP_TOKEN) {
       throw new Error("Wrong setup token");
     }
-    const { token: _, ...body } = data;
-    await getAuth().api.createUser({ body: { ...body, role: "admin" } });
+    const { name, password } = data;
+    await getAuth().api.createUser({
+      body: { name, password, email: loginEmail(name), role: "admin" },
+    });
   });
 
 export interface Cashier {
   active: boolean;
-  email: string;
   id: string;
   name: string;
 }
@@ -48,7 +60,7 @@ export const listCashiers = createServerFn({ method: "GET" }).handler(
   async (): Promise<Cashier[]> => {
     await requireOwner();
     const { results } = await env.DB.prepare(
-      `SELECT id, name, email, COALESCE(banned, 0) AS banned FROM "user" WHERE role = 'user' ORDER BY name`
+      `SELECT id, name, COALESCE(banned, 0) AS banned FROM "user" WHERE role = 'user' ORDER BY name`
     ).all<Omit<Cashier, "active"> & { banned: number }>();
     return results.map(({ banned, ...user }) => ({ ...user, active: !banned }));
   }
@@ -58,7 +70,29 @@ export const createCashier = createServerFn({ method: "POST" })
   .validator(z.object(credentials))
   .handler(async ({ data }) => {
     await requireOwner();
-    await getAuth().api.createUser({ body: { ...data, role: "user" } });
+    await assertNameFree(data.name);
+    await getAuth().api.createUser({
+      body: { ...data, email: loginEmail(data.name), role: "user" },
+    });
+  });
+
+/** The Owner renames a Cashier or themself. The new name is what they sign in with. */
+export const renameAccount = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string(), name: credentials.name }))
+  .handler(async ({ data }) => {
+    const me = await requireOwner();
+    await assertNameFree(data.name, data.id);
+    await env.DB.prepare(
+      `UPDATE "user" SET name = ?, email = ?, updatedAt = ? WHERE id = ? AND (role = 'user' OR id = ?)`
+    )
+      .bind(
+        data.name,
+        loginEmail(data.name),
+        new Date().toISOString(),
+        data.id,
+        me.id
+      )
+      .run();
   });
 
 export const setCashierActive = createServerFn({ method: "POST" })

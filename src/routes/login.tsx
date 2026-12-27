@@ -3,6 +3,7 @@ import { createAuthClient } from "better-auth/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button-clean";
 import { TextField } from "@/components/ui/text-field-clean";
+import { loginEmail } from "@/domain/login";
 import { getMe, needsSetup } from "@/functions/account";
 
 const authClient = createAuthClient();
@@ -19,6 +20,18 @@ export const Route = createFileRoute("/login")({
   component: Login,
 });
 
+const messageFor = (status: number, code?: string) => {
+  if (status === 429) {
+    return "Too many attempts. Wait a moment and try again.";
+  }
+  if (code === "BANNED_USER") {
+    return "This account is disabled. Ask the Owner.";
+  }
+  return status === 401
+    ? "Wrong name or password"
+    : "Sign in failed. Try again.";
+};
+
 function Login() {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -29,12 +42,12 @@ function Login() {
     const form = new FormData(event.currentTarget);
     setPending(true);
     const result = await authClient.signIn.email({
-      email: String(form.get("email")),
+      email: loginEmail(String(form.get("name"))),
       password: String(form.get("password")),
     });
     setPending(false);
     if (result.error) {
-      setError(result.error.message ?? "Sign in failed. Try again.");
+      setError(messageFor(result.error.status, result.error.code));
       return;
     }
     await router.navigate({ to: "/" });
@@ -50,13 +63,7 @@ function Login() {
             {error}
           </p>
         )}
-        <TextField
-          autoComplete="username"
-          label="Email"
-          name="email"
-          required
-          type="email"
-        />
+        <TextField autoComplete="username" label="Name" name="name" required />
         <TextField
           autoComplete="current-password"
           label="Password"

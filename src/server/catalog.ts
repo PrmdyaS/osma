@@ -1,11 +1,4 @@
-import type {
-  Catalog,
-  Channel,
-  CupSize,
-  Ingredient,
-  Product,
-  Promo,
-} from "@/domain/types";
+import type { Addon, Catalog, Channel, Product, Promo } from "@/domain/types";
 import type { Database, Statement } from "./db";
 
 interface ProductRow {
@@ -17,21 +10,15 @@ interface ProductRow {
 }
 interface AddonRow {
   active: number;
+  cogs: number;
   id: string;
   name: string;
   prices: string;
-  recipe: string;
 }
-interface PromoRow {
+type PromoRow = Omit<Promo, "active" | "qualifyingProductIds"> & {
   active: number;
-  buy_qty: number;
-  free_product_id: string;
-  free_qty: number;
-  free_size: CupSize;
-  id: string;
-  name: string;
   qualifying: string;
-}
+};
 
 const NO_COMMISSION: Record<Channel, number> = {
   booth: 0,
@@ -40,27 +27,37 @@ const NO_COMMISSION: Record<Channel, number> = {
   shopeefood: 0,
 };
 
+const sizesFrom = (json: string): Product["sizes"] => {
+  const sizes = JSON.parse(json) as Product["sizes"];
+  for (const size of Object.values(sizes)) {
+    // Drinks saved before COGS was typed in have none yet
+    size.cogs ??= 0;
+  }
+  return sizes;
+};
+
 export const loadCatalog = async (db: Database): Promise<Catalog> => {
-  const [products, addons, promos, ingredients, commission] = await Promise.all(
-    [
-      db
-        .prepare("SELECT * FROM product ORDER BY category, name")
-        .all<ProductRow>(),
-      db.prepare("SELECT * FROM addon ORDER BY name").all<AddonRow>(),
-      db.prepare("SELECT * FROM promo ORDER BY name").all<PromoRow>(),
-      db
-        .prepare(
-          "SELECT id, name, unit, stock, unit_cost AS unitCost, low_threshold AS lowThreshold FROM ingredient ORDER BY name"
-        )
-        .all<Ingredient>(),
-      db
-        .prepare("SELECT value FROM setting WHERE key = 'commission'")
-        .first<{ value: string }>(),
-    ]
-  );
+  const [products, addons, promos, commission] = await Promise.all([
+    db
+      .prepare("SELECT * FROM product ORDER BY category, name")
+      .all<ProductRow>(),
+    db
+      .prepare("SELECT id, name, active, prices, cogs FROM addon ORDER BY name")
+      .all<AddonRow>(),
+    db
+      .prepare(
+        `SELECT id, name, active, type, buy_qty AS buyQty, free_qty AS freeQty,
+          free_product_id AS freeProductId, free_size AS freeSize, qualifying,
+          discount_type AS discountType, discount_value AS discountValue
+         FROM promo ORDER BY name`
+      )
+      .all<PromoRow>(),
+    db
+      .prepare("SELECT value FROM setting WHERE key = 'commission'")
+      .first<{ value: string }>(),
+  ]);
 
   return {
-    ingredients: ingredients.results,
     commission: {
       ...NO_COMMISSION,
       ...(commission ? JSON.parse(commission.value) : {}),
@@ -70,27 +67,20 @@ export const loadCatalog = async (db: Database): Promise<Catalog> => {
       name: row.name,
       category: row.category,
       active: row.active === 1,
-      sizes: JSON.parse(row.sizes) as Product["sizes"],
+      sizes: sizesFrom(row.sizes),
     })),
     addons: addons.results.map((row) => ({
       id: row.id,
       name: row.name,
       active: row.active === 1,
+      cogs: row.cogs,
       prices: JSON.parse(row.prices),
-      recipe: JSON.parse(row.recipe),
     })),
-    promos: promos.results.map(
-      (row): Promo => ({
-        id: row.id,
-        name: row.name,
-        active: row.active === 1,
-        buyQty: row.buy_qty,
-        freeQty: row.free_qty,
-        freeProductId: row.free_product_id,
-        freeSize: row.free_size,
-        qualifyingProductIds: JSON.parse(row.qualifying),
-      })
-    ),
+    promos: promos.results.map(({ qualifying, ...row }) => ({
+      ...row,
+      active: row.active === 1,
+      qualifyingProductIds: JSON.parse(qualifying) as string[],
+    })),
   };
 };
 
@@ -121,13 +111,15 @@ export const saveProduct = (db: Database, item: Product) =>
     sizes: JSON.stringify(item.sizes),
   }).run();
 
-export const saveAddon = (db: Database, item: Catalog["addons"][number]) =>
+export const saveAddon = (db: Database, item: Addon) =>
   upsert(db, "addon", {
     id: item.id,
     name: item.name,
     active: item.active ? 1 : 0,
     prices: JSON.stringify(item.prices),
-    recipe: JSON.stringify(item.recipe),
+    cogs: item.cogs,
+    // Unused while stock tracking is paused, but the column requires a value
+    recipe: "[]",
   }).run();
 
 export const savePromo = (db: Database, item: Promo) =>
@@ -135,12 +127,22 @@ export const savePromo = (db: Database, item: Promo) =>
     id: item.id,
     name: item.name,
     active: item.active ? 1 : 0,
+    type: item.type,
     buy_qty: item.buyQty,
     free_qty: item.freeQty,
     free_product_id: item.freeProductId,
     free_size: item.freeSize,
     qualifying: JSON.stringify(item.qualifyingProductIds),
+    discount_type: item.discountType,
+    discount_value: item.discountValue,
   }).run();
+
+/** Past Sales keep their own copy of names and prices, so menu entries can be deleted safely. */
+export const removeEntry = (
+  db: Database,
+  kind: "product" | "addon" | "promo",
+  id: string
+) => db.prepare(`DELETE FROM ${kind} WHERE id = ?`).bind(id).run();
 
 export const saveCommission = (
   db: Database,
@@ -152,15 +154,3 @@ export const saveCommission = (
     { key: "commission", value: JSON.stringify(commission) },
     "key"
   ).run();
-
-/** Stock and unit cost only change through restocks, counts and Sales. */
-export const saveIngredient = (
-  db: Database,
-  item: Pick<Ingredient, "id" | "name" | "unit" | "lowThreshold">
-) =>
-  upsert(db, "ingredient", {
-    id: item.id,
-    name: item.name,
-    unit: item.unit,
-    low_threshold: item.lowThreshold,
-  }).run();

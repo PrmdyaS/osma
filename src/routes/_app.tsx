@@ -13,8 +13,7 @@ const authClient = createAuthClient();
 
 const LINKS = [
   { to: "/", label: "Cashier", owner: false },
-  { to: "/sales", label: "Sales", owner: false },
-  { to: "/stock", label: "Stock", owner: false },
+  { to: "/sales", label: "Sales", owner: true },
   { to: "/dashboard", label: "Dashboard", owner: true },
   { to: "/expenses", label: "Expenses", owner: true },
   { to: "/menu", label: "Menu", owner: true },
@@ -38,12 +37,8 @@ export const Route = createFileRoute("/_app")({
 });
 
 function Shell() {
-  const { me, catalog } = Route.useLoaderData();
+  const { me } = Route.useLoaderData();
   const router = useRouter();
-  const low = catalog.ingredients.filter(
-    (item) => item.stock <= item.lowThreshold
-  ).length;
-
   const signOut = async () => {
     await authClient.signOut();
     await router.navigate({ to: "/login" });
@@ -60,11 +55,6 @@ function Shell() {
           (link) => (
             <Link activeOptions={{ exact: true }} key={link.to} to={link.to}>
               {link.label}
-              {link.to === "/stock" && low > 0 && (
-                <span className="pill" title={`${low} low on stock`}>
-                  {low}
-                </span>
-              )}
             </Link>
           )
         )}

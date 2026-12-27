@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatTimestamp, periodKey, recentPeriods } from "./time";
+import { dayKey, formatTimestamp, periodKey, periodsBetween } from "./time";
 
 const late = Date.UTC(2026, 11, 31, 18, 30, 5); // 1 Jan 2027 01:30:05 WIB
 
@@ -13,19 +13,20 @@ test("buckets by the WIB calendar; weeks start on Monday", () => {
   expect(periodKey(late, "monthly")).toBe("2027-01");
 });
 
-test("lists recent periods oldest first without gaps", () => {
-  expect(recentPeriods(late, "daily", 3)).toEqual([
+test("lists the periods inside a date range without gaps", () => {
+  expect(periodsBetween("2026-12-30", "2027-01-01", "daily")).toEqual([
     "2026-12-30",
     "2026-12-31",
     "2027-01-01",
   ]);
-  expect(recentPeriods(late, "weekly", 2)).toEqual([
+  expect(periodsBetween("2026-12-24", "2026-12-29", "weekly")).toEqual([
     "2026-12-21",
     "2026-12-28",
   ]);
-  expect(recentPeriods(late, "monthly", 3)).toEqual([
+  expect(periodsBetween("2026-11-15", "2027-01-01", "monthly")).toEqual([
     "2026-11",
     "2026-12",
     "2027-01",
   ]);
+  expect(dayKey(late, 1)).toBe("2026-12-31");
 });

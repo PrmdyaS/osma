@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { formValues, useAction } from "@/components/use-action";
+import { NAME_HINT } from "@/domain/login";
 import { needsSetup, setupOwner } from "@/functions/account";
 
 export const Route = createFileRoute("/setup")({
@@ -23,7 +24,6 @@ function Setup() {
       setupOwner({
         data: {
           name: data.name,
-          email: data.email,
           password: data.password,
           token: data.token,
         },
@@ -44,8 +44,13 @@ function Setup() {
             {error}
           </p>
         )}
-        <TextField label="Your name" name="name" required />
-        <TextField label="Email" name="email" required type="email" />
+        <TextField
+          autoComplete="username"
+          hint={`You sign in with this. ${NAME_HINT}`}
+          label="Your name"
+          name="name"
+          required
+        />
         <TextField
           hint="At least 8 characters"
           label="Password"

@@ -9,6 +9,7 @@ import { TextField } from "@/components/ui/text-field-clean";
 import { useAction } from "@/components/use-action";
 import { rupiah } from "@/domain/money";
 import { priceFor, priceSale } from "@/domain/pricing";
+import { describePromo } from "@/domain/promo";
 import { formatTimestamp } from "@/domain/time";
 import type { CartLine, Channel, CupSize, Product } from "@/domain/types";
 import {
@@ -65,10 +66,17 @@ function Cashier() {
   const [cash, setCash] = useState("");
   const [orderId, setOrderId] = useState("");
   const [done, setDone] = useState<SaleRecord | null>(null);
+  const [last, setLast] = useState<SaleRecord | null>(null);
   const { run, pending, error } = useAction();
 
   const products = catalog.products.filter((item) => item.active);
-  const promos = catalog.promos.filter((item) => item.active);
+  // A free-drink promo whose drink was deleted can no longer be offered
+  const promos = catalog.promos.filter(
+    (item) =>
+      item.active &&
+      (item.type === "discount" ||
+        catalog.products.some((product) => product.id === item.freeProductId))
+  );
   const addons = catalog.addons.filter((item) => item.active);
   const categories = [...new Set(products.map((item) => item.category))];
 
@@ -121,7 +129,8 @@ function Cashier() {
           cart: sellable as never,
         },
       });
-      setDone(result.sale);
+      setDone(result);
+      setLast(result);
       setCart([]);
       setPromoId(null);
       setCash("");
@@ -135,7 +144,14 @@ function Cashier() {
   return (
     <>
       <div className="head">
-        <h1>Cashier</h1>
+        <div className="row">
+          <h1>Cashier</h1>
+          {last && (
+            <Button onClick={() => setDone(last)} size="sm" variant="secondary">
+              Last receipt
+            </Button>
+          )}
+        </div>
         <Choice
           label="Order channel"
           onChange={(next) => {
@@ -189,7 +205,22 @@ function Cashier() {
         </div>
 
         <aside aria-label="Current order" className="panel order stack">
-          <h2>Current order</h2>
+          <div className="head">
+            <h2>Current order</h2>
+            {priced && (
+              <Button
+                onClick={() => {
+                  edit([]);
+                  setPromoId(null);
+                  setCash("");
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                Clear order
+              </Button>
+            )}
+          </div>
           {!priced && <p className="muted">Tap a drink to add it.</p>}
           {priced?.lines.map((line, index) => (
             <div className="line" key={index}>
@@ -250,27 +281,22 @@ function Cashier() {
               style={{ border: 0, padding: 0, margin: 0 }}
             >
               <legend className="muted">Promo</legend>
-              {promos.map((item) => {
-                const free = catalog.products.find(
-                  (product) => product.id === item.freeProductId
-                );
-                return (
-                  <Checkbox
-                    checked={promoId === item.id}
-                    description={`Buy ${item.buyQty}, get ${item.freeQty} ${free?.name ?? ""} (${item.freeSize}) free`}
-                    key={item.id}
-                    label={item.name}
-                    onChange={(event) => {
-                      setPromoId(event.target.checked ? item.id : null);
-                      setOrderId("");
-                    }}
-                    variant="card"
-                  />
-                );
-              })}
+              {promos.map((item) => (
+                <Checkbox
+                  checked={promoId === item.id}
+                  description={describePromo(item, catalog.products)}
+                  key={item.id}
+                  label={item.name}
+                  onChange={(event) => {
+                    setPromoId(event.target.checked ? item.id : null);
+                    setOrderId("");
+                  }}
+                  variant="card"
+                />
+              ))}
             </fieldset>
           )}
-          {promo && priced && priced.freeUnits === 0 && (
+          {promo?.type === "bxgy" && priced && priced.freeUnits === 0 && (
             <p className="alert">
               Not applied yet. Add the required drinks and the free drink to the
               order.
@@ -340,12 +366,6 @@ function Cashier() {
                 </div>
               )}
             </>
-          )}
-          {priced && priced.shortages.length > 0 && (
-            <p className="alert">
-              Recorded stock is short: {priced.shortages.join(", ")}. You can
-              still complete the sale.
-            </p>
           )}
           {error && (
             <p className="error" role="alert">

@@ -1,6 +1,8 @@
-import { createFileRoute, getRouteApi, redirect } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
-import { PriceFields, RecipeEditor } from "@/components/fields";
+import { ConfirmButton } from "@/components/confirm-button";
+import { ownerOnly } from "@/components/owner-only";
+import { CogsField, PriceFields } from "@/components/price-fields";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button-clean";
 import { Checkbox } from "@/components/ui/checkbox-clean";
@@ -11,26 +13,28 @@ import { useAction } from "@/components/use-action";
 import { rupiah } from "@/domain/money";
 import type { Addon, Product } from "@/domain/types";
 import { SIZE_LABEL, SIZES } from "@/domain/types";
-import { saveAddon, saveProduct } from "@/functions/store";
+import { deleteEntry, saveAddon, saveProduct } from "@/functions/store";
 
 export const Route = createFileRoute("/_app/menu")({
-  beforeLoad: ({ context }) => {
-    if (context.me.role !== "owner") {
-      throw redirect({ to: "/" });
-    }
-  },
+  beforeLoad: ownerOnly,
   component: Menu,
 });
 const app = getRouteApi("/_app");
+
+const newSize = () => ({ prices: { booth: 0 }, cogs: Number.NaN });
+const margin = (price: number, cogs: number) => (
+  <div className="muted">
+    COGS {rupiah(cogs)} · Margin {rupiah(price - cogs)}
+  </div>
+);
 
 function Menu() {
   const { catalog } = app.useLoaderData();
   const [product, setProduct] = useState<Product | null>(null);
   const [addon, setAddon] = useState<Addon | null>(null);
   const { run, pending, error } = useAction();
-  const noRecipe = catalog.products.some(
-    (item) =>
-      item.active && SIZES.some((size) => item.sizes[size]?.recipe.length === 0)
+  const noCogs = catalog.products.some(
+    (item) => item.active && SIZES.some((size) => item.sizes[size]?.cogs === 0)
   );
 
   return (
@@ -45,7 +49,7 @@ function Menu() {
                 name: "",
                 active: true,
                 prices: { booth: 0 },
-                recipe: [],
+                cogs: Number.NaN,
               })
             }
             variant="secondary"
@@ -59,7 +63,7 @@ function Menu() {
                 name: "",
                 category: "",
                 active: true,
-                sizes: { M: { prices: { booth: 0 }, recipe: [] } },
+                sizes: { M: newSize() },
               })
             }
           >
@@ -67,10 +71,15 @@ function Menu() {
           </Button>
         </div>
       </div>
-      {noRecipe && (
+      {noCogs && (
         <p className="alert">
-          Some drinks have no recipe, so their stock and ingredient cost are not
-          tracked.
+          Some drinks have a COGS of Rp 0, so net profit looks higher than it
+          is.
+        </p>
+      )}
+      {error && !(product || addon) && (
+        <p className="error" role="alert">
+          {error}
         </p>
       )}
       <div className="two">
@@ -88,23 +97,38 @@ function Menu() {
                       <div className="muted">{item.category}</div>
                     </td>
                     <td>
-                      {SIZES.map(
-                        (size) =>
-                          item.sizes[size] && (
+                      {SIZES.map((size) => {
+                        const config = item.sizes[size];
+                        return (
+                          config && (
                             <div key={size}>
-                              {size} {rupiah(item.sizes[size]!.prices.booth)}
+                              {size} {rupiah(config.prices.booth)}
+                              {margin(config.prices.booth, config.cogs)}
                             </div>
                           )
-                      )}
+                        );
+                      })}
                     </td>
                     <td>
-                      <Button
-                        onClick={() => setProduct(item)}
-                        size="sm"
-                        variant="secondary"
-                      >
-                        Edit
-                      </Button>
+                      <div className="row">
+                        <Button
+                          onClick={() => setProduct(item)}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          Edit
+                        </Button>
+                        <ConfirmButton
+                          label="Delete"
+                          onConfirm={() =>
+                            run(() =>
+                              deleteEntry({
+                                data: { kind: "product", id: item.id },
+                              })
+                            )
+                          }
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -124,15 +148,30 @@ function Menu() {
                     <td>
                       {item.name} {!item.active && <Badge>Hidden</Badge>}
                     </td>
-                    <td>{rupiah(item.prices.booth)}</td>
                     <td>
-                      <Button
-                        onClick={() => setAddon(item)}
-                        size="sm"
-                        variant="secondary"
-                      >
-                        Edit
-                      </Button>
+                      {rupiah(item.prices.booth)}
+                      {margin(item.prices.booth, item.cogs)}
+                    </td>
+                    <td>
+                      <div className="row">
+                        <Button
+                          onClick={() => setAddon(item)}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          Edit
+                        </Button>
+                        <ConfirmButton
+                          label="Delete"
+                          onConfirm={() =>
+                            run(() =>
+                              deleteEntry({
+                                data: { kind: "addon", id: item.id },
+                              })
+                            )
+                          }
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -201,11 +240,7 @@ function Menu() {
                     checked={Boolean(config)}
                     label={`${SIZE_LABEL[size]} cup`}
                     onChange={(event) =>
-                      set(
-                        event.target.checked
-                          ? { prices: { booth: 0 }, recipe: [] }
-                          : undefined
-                      )
+                      set(event.target.checked ? newSize() : undefined)
                     }
                   />
                   {config && (
@@ -215,11 +250,10 @@ function Menu() {
                         onChange={(prices) => set({ ...config, prices })}
                         value={config.prices}
                       />
-                      <RecipeEditor
-                        ingredients={catalog.ingredients}
+                      <CogsField
                         label={SIZE_LABEL[size]}
-                        onChange={(recipe) => set({ ...config, recipe })}
-                        recipe={config.recipe}
+                        onChange={(cogs) => set({ ...config, cogs })}
+                        value={config.cogs}
                       />
                     </>
                   )}
@@ -265,7 +299,7 @@ function Menu() {
             />
             <Checkbox
               checked={addon.active}
-              label="Offer this add-on"
+              label="Offer on the cashier page"
               onChange={(event) =>
                 setAddon({ ...addon, active: event.target.checked })
               }
@@ -275,11 +309,10 @@ function Menu() {
               onChange={(prices) => setAddon({ ...addon, prices })}
               value={addon.prices}
             />
-            <RecipeEditor
-              ingredients={catalog.ingredients}
+            <CogsField
               label="Add-on"
-              onChange={(recipe) => setAddon({ ...addon, recipe })}
-              recipe={addon.recipe}
+              onChange={(cogs) => setAddon({ ...addon, cogs })}
+              value={addon.cogs}
             />
             <Button loading={pending} type="submit">
               Save add-on

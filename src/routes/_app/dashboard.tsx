@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Bar,
@@ -11,63 +11,148 @@ import {
   YAxis,
 } from "recharts";
 import { z } from "zod";
+import { ownerOnly } from "@/components/owner-only";
+import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { SegmentedControl } from "@/components/ui/segmented-control-clean";
+import { TextField } from "@/components/ui/text-field-clean";
 import { rupiah } from "@/domain/money";
 import type { Period } from "@/domain/time";
+import { dayKey, periodStart } from "@/domain/time";
+import type { Payment } from "@/domain/types";
 import { CHANNEL_LABEL } from "@/domain/types";
 import { getReport } from "@/functions/store";
 
+const day = z.iso.date().optional().catch(undefined);
+const MAX_SPAN = 731 * 86_400_000;
+
+/** Fills in the last 30 days, and repairs a backwards or oversized range. */
+const rangeOf = (search: { from?: string; to?: string }) => {
+  const to = search.to ?? dayKey(Date.now());
+  const from = search.from ?? dayKey(periodStart(to), 29);
+  const [first, last] = from <= to ? [from, to] : [to, from];
+  const earliest = periodStart(last) - MAX_SPAN;
+  return {
+    from: periodStart(first) < earliest ? dayKey(earliest) : first,
+    to: last,
+  };
+};
+
 export const Route = createFileRoute("/_app/dashboard")({
-  beforeLoad: ({ context }) => {
-    if (context.me.role !== "owner") {
-      throw redirect({ to: "/" });
-    }
-  },
+  beforeLoad: ownerOnly,
   validateSearch: z.object({
-    period: z.enum(["daily", "weekly", "monthly"]).optional(),
+    period: z.enum(["daily", "weekly", "monthly"]).optional().catch(undefined),
+    from: day,
+    to: day,
   }),
-  loaderDeps: ({ search }) => ({
-    period: search.period ?? ("daily" as Period),
-  }),
-  loader: async ({ deps }) => ({
-    period: deps.period,
-    report: await getReport({ data: deps }),
-  }),
+  loaderDeps: ({ search }) => search,
+  loader: async ({ deps }) => {
+    const query = {
+      period: deps.period ?? ("daily" as Period),
+      ...rangeOf(deps),
+    };
+    return { ...query, report: await getReport({ data: query }) };
+  },
   component: Dashboard,
 });
 
-const CURRENT = { daily: "Today", weekly: "This week", monthly: "This month" };
+const PAYMENT_LABEL: Record<Payment, string> = {
+  cash: "Cash",
+  qris: "QRIS",
+  platform: "Delivery app",
+};
 const short = (value: number) =>
   Intl.NumberFormat("en-US", { notation: "compact" }).format(value);
 
+const presets = () => {
+  const today = dayKey(Date.now());
+  return [
+    { label: "Today", from: today, to: today },
+    { label: "Last 7 days", from: dayKey(Date.now(), 6), to: today },
+    { label: "Last 30 days", from: dayKey(Date.now(), 29), to: today },
+    { label: "This month", from: `${today.slice(0, 8)}01`, to: today },
+  ];
+};
+
+function Breakdown({
+  title,
+  heading,
+  rows,
+}: {
+  heading: string;
+  rows: { count: number; label: string; revenue: number }[];
+  title: string;
+}) {
+  return (
+    <section className="panel scroll">
+      <h2>{title}</h2>
+      {rows.length === 0 ? (
+        <EmptyState bare title="Nothing sold in these dates" />
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>{heading}</th>
+              <th className="right">
+                {heading === "Drink" ? "Cups" : "Sales"}
+              </th>
+              <th className="right">Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <td>{row.label}</td>
+                <td className="right">{row.count}</td>
+                <td className="right">{rupiah(row.revenue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 function Dashboard() {
-  const { period, report } = Route.useLoaderData();
+  const { period, from, to, report } = Route.useLoaderData();
   const router = useRouter();
   // Charts need the real width, so they render in the browser only
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const now = report.buckets.at(-1)!;
-  const stats = [
-    ["Revenue", rupiah(now.revenue)],
-    ["Net profit", rupiah(now.profit)],
-    ["Cups sold", String(now.cups)],
-    ["Sales", String(now.sales)],
-    ["Ingredient cost", rupiah(now.cogs)],
-    ["Commission", rupiah(now.commission)],
-    ["Expenses", rupiah(now.expenses)],
-    ["Promo discounts", rupiah(now.discount)],
+  const { totals } = report;
+  const show = (patch: { from?: string; period?: Period; to?: string }) =>
+    router.navigate({
+      to: "/dashboard",
+      search: { period, from, to, ...patch },
+    });
+
+  const headline = [
+    ["Revenue", rupiah(totals.revenue)],
+    ["Net profit", rupiah(totals.profit)],
   ];
+  const details = [
+    ["Cups sold", String(totals.cups)],
+    ["Sales", String(totals.sales)],
+    ["COGS", rupiah(totals.cogs)],
+    ["Commission", rupiah(totals.commission)],
+    ["Expenses", rupiah(totals.expenses)],
+    ["Promo discounts", rupiah(totals.discount)],
+  ];
+  const stat = ([label, value]: string[]) => (
+    <div className="panel" data-testid={label} key={label}>
+      <div className="muted">{label}</div>
+      <div className="big">{value}</div>
+    </div>
+  );
 
   return (
     <>
       <div className="head">
         <h1>Dashboard</h1>
         <SegmentedControl<Period>
-          aria-label="Period"
-          onChange={(next) =>
-            router.navigate({ to: "/dashboard", search: { period: next } })
-          }
+          aria-label="Chart grouping"
+          onChange={(next) => show({ period: next })}
           options={[
             { value: "daily", label: "Daily" },
             { value: "weekly", label: "Weekly" },
@@ -76,15 +161,37 @@ function Dashboard() {
           value={period}
         />
       </div>
-      <h2>{CURRENT[period]}</h2>
-      <div className="grid">
-        {stats.map(([label, value]) => (
-          <div className="panel" data-testid={label} key={label}>
-            <div className="muted">{label}</div>
-            <div className="big">{value}</div>
-          </div>
+      <div className="row end">
+        <TextField
+          label="From"
+          onChange={(event) =>
+            event.target.value && show({ from: event.target.value })
+          }
+          type="date"
+          value={from}
+        />
+        <TextField
+          label="To"
+          onChange={(event) =>
+            event.target.value && show({ to: event.target.value })
+          }
+          type="date"
+          value={to}
+        />
+        {presets().map((preset) => (
+          <Button
+            key={preset.label}
+            onClick={() => show({ from: preset.from, to: preset.to })}
+            variant={
+              preset.from === from && preset.to === to ? "primary" : "secondary"
+            }
+          >
+            {preset.label}
+          </Button>
         ))}
       </div>
+      <div className="headline">{headline.map(stat)}</div>
+      <div className="details">{details.map(stat)}</div>
       {mounted && (
         <div className="two">
           <section className="panel">
@@ -139,58 +246,33 @@ function Dashboard() {
         </div>
       )}
       <div className="two">
-        <section className="panel scroll">
-          <h2>Drinks sold · {CURRENT[period].toLowerCase()}</h2>
-          {report.products.length === 0 ? (
-            <EmptyState bare title="Nothing sold yet" />
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Drink</th>
-                  <th className="right">Cups</th>
-                  <th className="right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.products.map((item) => (
-                  <tr key={`${item.name}-${item.size}`}>
-                    <td>
-                      {item.name} ({item.size})
-                    </td>
-                    <td className="right">{item.cups}</td>
-                    <td className="right">{rupiah(item.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-        <section className="panel scroll">
-          <h2>Channels · {CURRENT[period].toLowerCase()}</h2>
-          {report.channels.length === 0 ? (
-            <EmptyState bare title="Nothing sold yet" />
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Channel</th>
-                  <th className="right">Sales</th>
-                  <th className="right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.channels.map((item) => (
-                  <tr key={item.channel}>
-                    <td>{CHANNEL_LABEL[item.channel]}</td>
-                    <td className="right">{item.sales}</td>
-                    <td className="right">{rupiah(item.revenue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+        <Breakdown
+          heading="Drink"
+          rows={report.products.map((item) => ({
+            label: `${item.name} (${item.size})`,
+            count: item.cups,
+            revenue: item.revenue,
+          }))}
+          title="Drinks sold"
+        />
+        <Breakdown
+          heading="Channel"
+          rows={report.channels.map((item) => ({
+            label: CHANNEL_LABEL[item.channel],
+            count: item.sales,
+            revenue: item.revenue,
+          }))}
+          title="Channels"
+        />
+        <Breakdown
+          heading="Payment"
+          rows={report.payments.map((item) => ({
+            label: PAYMENT_LABEL[item.payment],
+            count: item.sales,
+            revenue: item.revenue,
+          }))}
+          title="Payments"
+        />
       </div>
     </>
   );

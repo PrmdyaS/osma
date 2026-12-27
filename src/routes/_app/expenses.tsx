@@ -1,6 +1,7 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { downloadCsv } from "@/components/csv";
+import { ownerOnly } from "@/components/owner-only";
 import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { TextField } from "@/components/ui/text-field-clean";
@@ -20,11 +21,7 @@ const CATEGORIES = [
 ];
 
 export const Route = createFileRoute("/_app/expenses")({
-  beforeLoad: ({ context }) => {
-    if (context.me.role !== "owner") {
-      throw redirect({ to: "/" });
-    }
-  },
+  beforeLoad: ownerOnly,
   loader: () =>
     getExpenses({ data: { from: 0, to: Date.now() + 366 * 86_400_000 } }),
   component: Expenses,
@@ -82,8 +79,8 @@ function Expenses() {
         </Button>
       </div>
       <p className="muted">
-        Record running costs here. Ingredient purchases go through Restock on
-        the Stock page, so they are not counted twice.
+        Record running costs here, such as rent or salary. Drink ingredients are
+        already counted as COGS, so do not add them again.
       </p>
       <form className="panel row end" method="post" onSubmit={submit}>
         <TextField

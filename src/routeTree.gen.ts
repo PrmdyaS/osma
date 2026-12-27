@@ -18,7 +18,6 @@ import { Route as AppExpensesRouteImport } from './routes/_app/expenses'
 import { Route as AppMenuRouteImport } from './routes/_app/menu'
 import { Route as AppPromosRouteImport } from './routes/_app/promos'
 import { Route as AppSalesRouteImport } from './routes/_app/sales'
-import { Route as AppStockRouteImport } from './routes/_app/stock'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 
@@ -66,11 +65,6 @@ const AppSalesRoute = AppSalesRouteImport.update({
   path: '/sales',
   getParentRoute: () => AppRoute,
 } as any)
-const AppStockRoute = AppStockRouteImport.update({
-  id: '/stock',
-  path: '/stock',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppTeamRoute = AppTeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -91,7 +85,6 @@ export interface FileRoutesByFullPath {
   '/menu': typeof AppMenuRoute
   '/promos': typeof AppPromosRoute
   '/sales': typeof AppSalesRoute
-  '/stock': typeof AppStockRoute
   '/team': typeof AppTeamRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -103,7 +96,6 @@ export interface FileRoutesByTo {
   '/menu': typeof AppMenuRoute
   '/promos': typeof AppPromosRoute
   '/sales': typeof AppSalesRoute
-  '/stock': typeof AppStockRoute
   '/team': typeof AppTeamRoute
   '/': typeof AppIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -118,7 +110,6 @@ export interface FileRoutesById {
   '/_app/menu': typeof AppMenuRoute
   '/_app/promos': typeof AppPromosRoute
   '/_app/sales': typeof AppSalesRoute
-  '/_app/stock': typeof AppStockRoute
   '/_app/team': typeof AppTeamRoute
   '/_app/': typeof AppIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -134,7 +125,6 @@ export interface FileRouteTypes {
     | '/menu'
     | '/promos'
     | '/sales'
-    | '/stock'
     | '/team'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
@@ -146,7 +136,6 @@ export interface FileRouteTypes {
     | '/menu'
     | '/promos'
     | '/sales'
-    | '/stock'
     | '/team'
     | '/'
     | '/api/auth/$'
@@ -160,7 +149,6 @@ export interface FileRouteTypes {
     | '/_app/menu'
     | '/_app/promos'
     | '/_app/sales'
-    | '/_app/stock'
     | '/_app/team'
     | '/_app/'
     | '/api/auth/$'
@@ -238,13 +226,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSalesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/stock': {
-      id: '/_app/stock'
-      path: '/stock'
-      fullPath: '/stock'
-      preLoaderRoute: typeof AppStockRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/team': {
       id: '/_app/team'
       path: '/team'
@@ -268,7 +249,6 @@ interface AppRouteChildren {
   AppMenuRoute: typeof AppMenuRoute
   AppPromosRoute: typeof AppPromosRoute
   AppSalesRoute: typeof AppSalesRoute
-  AppStockRoute: typeof AppStockRoute
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
 }
@@ -279,7 +259,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppMenuRoute: AppMenuRoute,
   AppPromosRoute: AppPromosRoute,
   AppSalesRoute: AppSalesRoute,
-  AppStockRoute: AppStockRoute,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
 }

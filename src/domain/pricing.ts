@@ -1,11 +1,4 @@
-import type {
-  CartLine,
-  Catalog,
-  Channel,
-  ChannelPrices,
-  Promo,
-  RecipeLine,
-} from "./types";
+import type { CartLine, Catalog, Channel, ChannelPrices, Promo } from "./types";
 
 export interface PricedLine extends CartLine {
   addonNames: string[];
@@ -24,10 +17,8 @@ export interface PricedSale {
   freeUnits: number;
   lines: PricedLine[];
   promoName: string | null;
-  shortages: string[];
   subtotal: number;
   total: number;
-  usage: Record<string, number>;
 }
 
 export const priceFor = (prices: ChannelPrices, channel: Channel): number =>
@@ -38,8 +29,7 @@ const freeUnitsFor = (promo: Promo, lines: CartLine[]): number => {
   let qualifying = 0;
   let claimable = 0;
   for (const line of lines) {
-    const counts = promo.qualifyingProductIds.includes(line.productId);
-    if (counts) {
+    if (promo.qualifyingProductIds.includes(line.productId)) {
       qualifying += line.quantity;
     }
     if (
@@ -63,6 +53,51 @@ const freeUnitsFor = (promo: Promo, lines: CartLine[]): number => {
   }
 };
 
+const takeOff = (line: PricedLine, value: number) => {
+  line.discount += value;
+  line.total -= value;
+};
+
+/** Makes the earned drinks free. Add-ons on them are still paid. */
+const applyFreeDrinks = (
+  catalog: Catalog,
+  promo: Promo,
+  lines: PricedLine[],
+  channel: Channel
+): number => {
+  const units = freeUnitsFor(promo, lines);
+  let remaining = units;
+  for (const line of lines) {
+    const size = catalog.products.find((item) => item.id === line.productId)
+      ?.sizes[line.size];
+    if (
+      size &&
+      line.productId === promo.freeProductId &&
+      line.size === promo.freeSize
+    ) {
+      const count = Math.min(remaining, line.quantity);
+      takeOff(line, count * priceFor(size.prices, channel));
+      remaining -= count;
+    }
+  }
+  return units;
+};
+
+/** Takes a discount off the whole order, shared by line value so drink revenue still adds up. */
+const applyDiscount = (promo: Promo, lines: PricedLine[]) => {
+  let left = lines.reduce((sum, line) => sum + line.total, 0);
+  let remaining =
+    promo.discountType === "percent"
+      ? Math.round((left * promo.discountValue) / 100)
+      : Math.min(promo.discountValue, left);
+  for (const line of lines) {
+    const share = left > 0 ? Math.round((remaining * line.total) / left) : 0;
+    left -= line.total;
+    remaining -= share;
+    takeOff(line, share);
+  }
+};
+
 export const priceSale = (
   catalog: Catalog,
   cart: CartLine[],
@@ -72,19 +107,6 @@ export const priceSale = (
   if (cart.length === 0) {
     throw new Error("The order is empty");
   }
-  const ingredients = new Map(
-    catalog.ingredients.map((item) => [item.id, item])
-  );
-  const usage: Record<string, number> = {};
-
-  const consume = (recipe: RecipeLine[], times: number): number => {
-    let cost = 0;
-    for (const { ingredientId, quantity } of recipe) {
-      usage[ingredientId] = (usage[ingredientId] ?? 0) + quantity * times;
-      cost += (ingredients.get(ingredientId)?.unitCost ?? 0) * quantity * times;
-    }
-    return cost;
-  };
 
   const lines: PricedLine[] = cart.map((line) => {
     const product = catalog.products.find(
@@ -103,10 +125,10 @@ export const priceSale = (
       }
       return addon;
     });
-    let cogs = consume(size.recipe, line.quantity);
+    let unitCogs = size.cogs;
     let unitPrice = priceFor(size.prices, channel);
     for (const addon of addons) {
-      cogs += consume(addon.recipe, line.quantity);
+      unitCogs += addon.cogs;
       unitPrice += priceFor(addon.prices, channel);
     }
     return {
@@ -116,7 +138,7 @@ export const priceSale = (
       unitPrice,
       discount: 0,
       total: unitPrice * line.quantity,
-      cogs: Math.round(cogs),
+      cogs: unitCogs * line.quantity,
     };
   });
 
@@ -129,23 +151,12 @@ export const priceSale = (
     if (!promo) {
       throw new Error("This promo is not available");
     }
-    freeUnits = freeUnitsFor(promo, cart);
-    promoName = freeUnits > 0 ? promo.name : null;
-    let remaining = freeUnits;
-    for (const line of lines) {
-      if (
-        line.productId === promo.freeProductId &&
-        line.size === promo.freeSize &&
-        remaining > 0
-      ) {
-        const count = Math.min(remaining, line.quantity);
-        const size = catalog.products.find((item) => item.id === line.productId)
-          ?.sizes[line.size];
-        line.discount = count * (size ? priceFor(size.prices, channel) : 0);
-        line.total -= line.discount;
-        remaining -= count;
-      }
+    if (promo.type === "discount") {
+      applyDiscount(promo, lines);
+    } else {
+      freeUnits = applyFreeDrinks(catalog, promo, lines, channel);
     }
+    promoName = lines.some((line) => line.discount > 0) ? promo.name : null;
   }
 
   let subtotal = 0;
@@ -169,11 +180,6 @@ export const priceSale = (
     cups,
     freeUnits,
     promoName,
-    usage,
     commission: Math.round((total * catalog.commission[channel]) / 100),
-    shortages: Object.entries(usage).flatMap(([id, quantity]) => {
-      const ingredient = ingredients.get(id);
-      return ingredient && ingredient.stock < quantity ? [ingredient.name] : [];
-    }),
   };
 };

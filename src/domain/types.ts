@@ -17,57 +17,48 @@ export const ICE_LEVELS = ["No ice", "Less ice", "Normal ice"] as const;
 /** Booth Sales are paid by cash or QRIS; delivery Sales are paid through the platform. */
 export type Payment = "cash" | "qris" | "platform";
 
-export interface RecipeLine {
-  ingredientId: string;
-  quantity: number;
-}
-
 export type ChannelPrices = Partial<Record<Channel, number>> & {
   booth: number;
 };
+
+export interface SizeOption {
+  cogs: number;
+  prices: ChannelPrices;
+}
 
 export interface Product {
   active: boolean;
   category: string;
   id: string;
   name: string;
-  sizes: Partial<
-    Record<CupSize, { prices: ChannelPrices; recipe: RecipeLine[] }>
-  >;
+  sizes: Partial<Record<CupSize, SizeOption>>;
 }
 
 export interface Addon {
   active: boolean;
+  cogs: number;
   id: string;
   name: string;
   prices: ChannelPrices;
-  recipe: RecipeLine[];
-}
-
-export interface Ingredient {
-  id: string;
-  lowThreshold: number;
-  name: string;
-  stock: number;
-  unit: string;
-  unitCost: number;
 }
 
 export interface Promo {
   active: boolean;
   buyQty: number;
+  discountType: "percent" | "amount";
+  discountValue: number;
   freeProductId: string;
   freeQty: number;
   freeSize: CupSize;
   id: string;
   name: string;
   qualifyingProductIds: string[];
+  type: "bxgy" | "discount";
 }
 
 export interface Catalog {
   addons: Addon[];
   commission: Record<Channel, number>;
-  ingredients: Ingredient[];
   products: Product[];
   promos: Promo[];
 }

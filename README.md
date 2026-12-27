@@ -13,18 +13,20 @@ bun run db:migrate:local
 bun run dev
 ```
 
-Open http://localhost:3000. The first visit asks for the setup token and creates the Owner account.
+Open http://localhost:3000. The first visit asks for the setup token and creates the Owner account. Everyone signs in with a name and password.
+
+To empty the local database and start over, stop the dev server and run `bun run db:reset:local`.
 
 ## Checks
 
 ```bash
-bun test src          # pricing, promo, stock, void, report
+bun test src          # pricing, promo, void, report
 bun run typecheck
 bunx ultracite check
 bun run test:e2e      # needs agent-browser, a running dev server and an EMPTY local database
 ```
 
-The e2e script expects `SETUP_TOKEN=local-setup` (or export `SETUP_TOKEN`). Reset the local database with `rm -rf .wrangler/state && bun run db:migrate:local`.
+The e2e script expects `SETUP_TOKEN=local-setup` (or export `SETUP_TOKEN`).
 
 ## Deploy (Cloudflare Workers Builds)
 
@@ -33,12 +35,14 @@ The e2e script expects `SETUP_TOKEN=local-setup` (or export `SETUP_TOKEN`). Rese
 3. After the first deploy: Settings → Variables and Secrets → add two **secrets**: `BETTER_AUTH_SECRET` (32+ random characters) and `SETUP_TOKEN` (your own passphrase).
 4. Open the `workers.dev` URL and create the Owner account.
 
-Every push to `main` deploys again. A new file in `migrations/` is **not** applied by the build: run `bun run db:migrate:remote` (after `bunx wrangler login`) before pushing code that needs it.
+Every push to `main` deploys again. A new file in `migrations/` is **not** applied by that build command: run `bun run db:migrate:remote` (after `bunx wrangler login`) before pushing code that needs it. `bun run deploy` does both steps from your own computer.
 
 ## Notes
 
 - Online only; there is no offline mode.
-- Net profit = revenue − delivery commission − ingredient cost − expenses. Restocks are inventory, see `docs/adr`.
+- Net profit = revenue − delivery commission − COGS − expenses. COGS is the flat cost typed on each product size and add-on.
+- Stock tracking is switched off for now. Its database tables remain, unused.
+- A login address is derived from the name, so names are unique and capitals do not matter.
 - Times are stored in milliseconds and shown in WIB.
 - Satoshi loads from Fontshare. AffectUI components are copied from its repository (MIT, see `src/components/ui/AFFECTUI-LICENSE`).
 - The receipt is laid out for 58 mm paper and printed through the browser's print dialog.

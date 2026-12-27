@@ -114,7 +114,7 @@ export const createSale = async (
 ) => {
   const existing = await getSale(db, input.id);
   if (existing) {
-    return { sale: existing, shortages: [] as string[] };
+    return existing;
   }
   if ((input.channel === "booth") === (input.payment === "platform")) {
     throw new Error("Choose a payment method that matches the order channel");
@@ -180,34 +180,16 @@ export const createSale = async (
           line.total
         )
     ),
-    ...Object.entries(priced.usage).flatMap(([ingredientId, quantity]) => [
-      db
-        .prepare("UPDATE ingredient SET stock = stock - ? WHERE id = ?")
-        .bind(quantity, ingredientId),
-      db
-        .prepare(
-          `INSERT INTO stock_movement (id, ingredient_id, quantity, kind, sale_id, actor, created_at)
-           VALUES (?, ?, ?, 'sale', ?, ?, ?)`
-        )
-        .bind(
-          crypto.randomUUID(),
-          ingredientId,
-          -quantity,
-          input.id,
-          actor.name,
-          now
-        ),
-    ]),
   ]);
 
   const sale = await getSale(db, input.id);
   if (!sale) {
     throw new Error("The sale could not be saved");
   }
-  return { sale, shortages: priced.shortages };
+  return sale;
 };
 
-/** Marks the Sale void and puts its stock back. Every statement is a no-op if it is already void. */
+/** Marks the Sale void. It stays on record and leaves every total; voiding twice changes nothing. */
 export const voidSale = async (
   db: Database,
   actor: Actor,
@@ -215,27 +197,11 @@ export const voidSale = async (
   reason: string,
   now: number
 ) => {
-  const open =
-    "EXISTS (SELECT 1 FROM sale WHERE id = ?1 AND voided_at IS NULL)";
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE ingredient SET stock = stock - (SELECT COALESCE(SUM(quantity), 0) FROM stock_movement
-          WHERE sale_id = ?1 AND kind = 'sale' AND ingredient_id = ingredient.id) WHERE ${open}`
-      )
-      .bind(id),
-    db
-      .prepare(
-        `INSERT INTO stock_movement (id, ingredient_id, quantity, kind, sale_id, note, actor, created_at)
-         SELECT lower(hex(randomblob(16))), ingredient_id, -quantity, 'void', sale_id, ?2, ?3, ?4
-         FROM stock_movement WHERE sale_id = ?1 AND kind = 'sale' AND ${open}`
-      )
-      .bind(id, reason, actor.name, now),
-    db
-      .prepare(
-        "UPDATE sale SET voided_at = ?2, voided_by = ?3, void_reason = ?4 WHERE id = ?1 AND voided_at IS NULL"
-      )
-      .bind(id, now, actor.name, reason),
-  ]);
+  await db
+    .prepare(
+      "UPDATE sale SET voided_at = ?2, voided_by = ?3, void_reason = ?4 WHERE id = ?1 AND voided_at IS NULL"
+    )
+    .bind(id, now, actor.name, reason)
+    .run();
   return getSale(db, id);
 };
