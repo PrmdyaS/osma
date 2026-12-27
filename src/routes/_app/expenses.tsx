@@ -6,19 +6,11 @@ import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { formValues, useAction } from "@/components/use-action";
+import type { ExpenseCategory } from "@/domain/cash";
+import { EXPENSE_CATEGORIES } from "@/domain/cash";
 import { rupiah } from "@/domain/money";
 import { formatTimestamp, periodKey, periodStart } from "@/domain/time";
 import { addExpense, getExpenses, removeExpense } from "@/functions/store";
-
-const CATEGORIES = [
-  "Rent",
-  "Salary",
-  "Utilities",
-  "Packaging",
-  "Marketing",
-  "Maintenance",
-  "Other",
-];
 
 export const Route = createFileRoute("/_app/expenses")({
   beforeLoad: ownerOnly,
@@ -45,7 +37,7 @@ function Expenses() {
         data: {
           id: crypto.randomUUID(),
           spentAt,
-          category: data.category,
+          category: data.category as ExpenseCategory,
           note: data.note,
           amount: Math.round(Number(data.amount)),
         },
@@ -79,8 +71,10 @@ function Expenses() {
         </Button>
       </div>
       <p className="muted">
-        Record running costs here, such as rent or salary. Drink ingredients are
-        already counted as COGS, so do not add them again.
+        OPEX is day-to-day running costs, such as rent or salary. CAPEX is
+        equipment and other assets, such as a blender or the booth. Record
+        ingredient purchases on the Cashflow page; COGS already counts them in
+        profit.
       </p>
       <form className="panel row end" method="post" onSubmit={submit}>
         <TextField
@@ -93,7 +87,7 @@ function Expenses() {
         <label className="field">
           Category
           <select name="category">
-            {CATEGORIES.map((item) => (
+            {EXPENSE_CATEGORIES.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>

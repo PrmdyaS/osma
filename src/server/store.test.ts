@@ -135,7 +135,15 @@ describe("store", () => {
     ).toBe(0);
   });
 
-  test("report nets commission, COGS and expenses inside the chosen dates only", async () => {
+  test("a limited void cannot touch older Sales", async () => {
+    const sale = await createSale(db, actor, order(), now - 86_400_000);
+    const same = await voidSale(db, actor, sale.id, "Late", now, now - 1000);
+    expect(same?.voidedAt).toBeNull();
+    const voided = await voidSale(db, actor, sale.id, "Owner", now);
+    expect(voided?.voidedBy).toBe("Sari");
+  });
+
+  test("report works out both profits inside the chosen dates only", async () => {
     await createSale(
       db,
       actor,
@@ -146,14 +154,15 @@ describe("store", () => {
     await addExpense(db, actor, {
       id: "e1",
       spentAt: now,
-      category: "Rent",
+      category: "OPEX",
       note: "",
       amount: 5000,
     });
     for (const period of ["daily", "weekly", "monthly"] as const) {
       const report = await buildReport(db, { period, ...today });
       expect(report.totals.revenue).toBe(36_000);
-      expect(report.totals.profit).toBe(36_000 - 7200 - 14_000 - 5000);
+      expect(report.totals.grossProfit).toBe(36_000 - 14_000);
+      expect(report.totals.netProfit).toBe(36_000 - 14_000 - 5000);
       expect(report.buckets).toHaveLength(1);
       expect(report.payments).toEqual([
         { payment: "platform", sales: 1, revenue: 36_000 },

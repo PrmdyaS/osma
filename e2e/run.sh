@@ -40,7 +40,7 @@ fill "Your name" "Owner Osma"; fill "Password" owner-pass-123; fill "Setup token
 btn "Create account"; see "owner account created" "Sign in to POSPERAM"
 check "no email field" "$(ab eval "document.querySelectorAll('input[type=email]').length")" "0"
 login "owner osma" owner-pass-123; see "owner signed in" "Current order"
-check "owner menu" "$(nav)" "Cashier,Sales,Dashboard,Expenses,Menu,Promos,Team"
+check "owner menu" "$(nav)" "Cashier,Sales,Dashboard,Cashflow,Expenses,Menu,Promos,Team"
 
 echo "# Products, add-on and both promo types"
 go /menu
@@ -70,8 +70,8 @@ in_row "Sari" 0; fill "Name" "Sari Dewi"; btn "Save account"; see "cashier renam
 echo "# Cashier: one page only, sells with a promo"
 press "Sign out"; see "owner signed out" "Sign in to POSPERAM"
 login "Sari Dewi" cashier-pass-123; see "cashier signed in with new name" "Current order"
-check "cashier menu" "$(nav)" "Cashier"
-for page in sales dashboard expenses menu promos team; do
+check "cashier menu" "$(nav)" "Cashier,Sales"
+for page in dashboard cashflow expenses menu promos team; do
   go "/$page"; check "cashier cannot open /$page" "$(ab get url)" "$BASE/"
 done
 press "Jasmine Milk Tea M"; btn "Add to order"; q find role button click --name "One more Jasmine Milk Tea"
@@ -81,37 +81,66 @@ tap "Buy 2 Get 1"; settle
 check "total with free drink" "$(ab get text '[data-testid=total]')" "Rp 39,000"
 fill "Cash received" 50000; see "change shown" "Rp 11,000"
 q screenshot "$SHOTS/cashier.png"
-btn "Complete sale"; see "sale completed" "Sale completed"; see "timestamp to the second" "WIB"
+btn "Complete sale"; see "summary shown" "Confirm order"
+check "summary lists the drinks" "$(ab eval "document.querySelector('[data-testid=summary]').innerText.includes('2 x Jasmine Milk Tea (M)')")" "true"
+q screenshot "$SHOTS/confirm.png"
+btn "Back"; check "back keeps the order" "$(ab get text '[data-testid=total]')" "Rp 39,000"
+btn "Complete sale"; btn "Confirm sale"; see "sale completed" "Sale completed"; see "timestamp to the second" "WIB"
 btn "New order"; see "last receipt kept" "Last receipt"
 
 echo "# GoFood sale with the discount promo"
 btn "GoFood"; press "Jasmine Milk Tea M Rp"; btn "Add to order"
 tap "Ten off"; settle
 check "GoFood price minus 10%" "$(ab get text '[data-testid=total]')" "Rp 19,800"
-btn "Complete sale"; see "delivery sale completed" "Sale completed"; btn "New order"
+btn "Complete sale"; btn "Confirm sale"; see "delivery sale completed" "Sale completed"; btn "New order"
+
+echo "# Cashier reprints and voids from Sales"
+btn "Booth"; press "Jasmine Milk Tea M Rp"; btn "Add to order"; btn "QRIS"; btn "Complete sale"; btn "Confirm sale"; see "third sale" "Sale completed"; btn "New order"
+go /sales; see "cashier sees today's sales" "Today's sales"
+check "no export for cashier" "$(ab eval "document.body.innerText.includes('Export CSV')")" "false"
+q eval "window.print = () => { window.printed = true }"
+in_row "qris" 0; check "cashier can reprint" "$(ab eval 'window.printed === true')" "true"
+in_row "qris" 1; fill "Reason" "Customer cancelled"; btn "Void sale"; see "cashier void recorded" "Void: Customer cancelled · Sari Dewi"
 
 echo "# Owner: expense, dashboard, date range, void"
 press "Sign out"; see "cashier signed out" "Sign in to POSPERAM"
 login "Owner Osma" owner-pass-123; see "owner back" "Current order"
-go /expenses; fill "Amount" 5000; fill "Note" "Ice"; btn "Add expense"; see "expense listed" "Rp 5,000"
+go /expenses; pick "Category" "OPEX"; fill "Amount" 5000; fill "Note" "Ice"; btn "Add expense"; see "expense listed" "Rp 5,000"
+check "only OPEX and CAPEX" "$(ab eval "[...document.querySelectorAll('select[name=category] option')].map(o => o.textContent).join()" | tr -d '"')" "OPEX,CAPEX"
+headline() { ab eval "[...document.querySelectorAll('.headline .muted')].map(e => e.textContent).join()" | tr -d '"'; }
 go /dashboard
-check "first cards" "$(ab eval "[...document.querySelectorAll('.headline .muted')].map(e => e.textContent).join()" | tr -d '"')" "Revenue,Net profit"
+check "opens on Today" "$(headline)" "Revenue,Gross Profit"
+check "today is today" "$(ab eval "const [a, b] = document.querySelectorAll('input[type=date]'); a.value === b.value")" "true"
 check "revenue" "$(stat_of Revenue)" "Rp 58,800"
 check "COGS" "$(stat_of COGS)" "Rp 29,000"
-check "commission" "$(stat_of Commission)" "Rp 3,960"
-check "discounts" "$(stat_of 'Promo discounts')" "Rp 20,200"
-check "net profit" "$(stat_of 'Net profit')" "Rp 20,840"
+check "delivery commission" "$(stat_of 'Commission Delivery App')" "Rp 3,960"
+check "promo spend" "$(stat_of 'Promo Spend')" "Rp 20,200"
+check "gross profit" "$(stat_of 'Gross Profit')" "Rp 29,800"
+btn "Last 7 days"; settle; check "7 days is gross" "$(headline)" "Revenue,Gross Profit"
+btn "Last 30 days"; settle; check "30 days is gross" "$(headline)" "Revenue,Gross Profit"
+btn "This month"; settle; check "month is net" "$(headline)" "Revenue,Net Profit"
+check "net profit" "$(stat_of 'Net Profit')" "Rp 24,800"
 settle 2; check "charts drawn" "$(ab eval "document.querySelectorAll('.recharts-rectangle').length > 0")" "true"
 q screenshot "$SHOTS/dashboard.png"
 q find role radio click --name "Weekly"; settle 2; check "weekly keeps totals" "$(stat_of Revenue)" "Rp 58,800"
-q find role radio click --name "Monthly"; settle 2; check "monthly keeps totals" "$(stat_of Revenue)" "Rp 58,800"
+q find role radio click --name "Monthly"; settle 2; check "monthly keeps the view" "$(headline)" "Revenue,Net Profit"
 go "/dashboard?from=2020-01-01&to=2020-01-31"
 check "other dates are empty" "$(stat_of Revenue)" "Rp 0"
-btn "Today"; settle; check "Today preset" "$(stat_of Revenue)" "Rp 58,800"
+check "typed dates are gross" "$(headline)" "Revenue,Gross Profit"
+
+echo "# Cashflow"
+go /cashflow
+entry() { pick "Type" "$1"; fill "Amount" "$2"; btn "Add entry"; }
+entry "Starting balance (money in)" 500000; entry "Ingredient purchase (money out)" 20000
+check "money in" "$(stat_of 'Money in')" "Rp 554,840"
+check "money out" "$(stat_of 'Money out')" "Rp 25,000"
+check "closing balance" "$(stat_of 'Closing balance')" "Rp 529,840"
+q screenshot "$SHOTS/cashflow.png" --full
+
 go /sales
 in_row "GoFood" 1; fill "Reason" "Wrong order"; btn "Void sale"; see "void recorded" "Void: Wrong order"
 go /dashboard; check "revenue after void" "$(stat_of Revenue)" "Rp 39,000"
-check "profit after void" "$(stat_of 'Net profit')" "Rp 12,000"
+check "profit after void" "$(stat_of 'Gross Profit')" "Rp 17,000"
 
 echo "# Owner changes own password"
 go /team; btn "My account"; fill "Current password" owner-pass-123; fill "New password" owner-pass-456; btn "Save account"
@@ -120,7 +149,7 @@ login "Owner Osma" owner-pass-456; see "new password works" "Current order"
 
 echo "# Phone layout"
 q set viewport 390 844
-for page in "" dashboard menu team; do
+for page in "" sales dashboard cashflow menu team; do
   go "/$page"; check "no sideways scroll on /$page" "$(ab eval 'document.documentElement.scrollWidth <= window.innerWidth')" "true"
   q screenshot "$SHOTS/phone-${page:-cashier}.png"
 done

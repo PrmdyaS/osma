@@ -48,12 +48,13 @@ export interface SaleRecord {
   subtotal: number;
   total: number;
   voidedAt: number | null;
+  voidedBy: string | null;
   voidReason: string | null;
 }
 
 const SALE_COLUMNS = `id, number, created_at AS createdAt, cashier_name AS cashierName, channel, payment,
   subtotal, discount, total, commission, cogs, cups, cash_received AS cashReceived,
-  promo_name AS promoName, voided_at AS voidedAt, void_reason AS voidReason`;
+  promo_name AS promoName, voided_at AS voidedAt, voided_by AS voidedBy, void_reason AS voidReason`;
 
 const withLines = async (
   db: Database,
@@ -189,19 +190,24 @@ export const createSale = async (
   return sale;
 };
 
-/** Marks the Sale void. It stays on record and leaves every total; voiding twice changes nothing. */
+/**
+ * Marks the Sale void. It stays on record and leaves every total; voiding twice changes nothing.
+ * Sales created before `since` are left alone.
+ */
 export const voidSale = async (
   db: Database,
   actor: Actor,
   id: string,
   reason: string,
-  now: number
+  now: number,
+  since = 0
 ) => {
   await db
     .prepare(
-      "UPDATE sale SET voided_at = ?2, voided_by = ?3, void_reason = ?4 WHERE id = ?1 AND voided_at IS NULL"
+      `UPDATE sale SET voided_at = ?2, voided_by = ?3, void_reason = ?4
+       WHERE id = ?1 AND voided_at IS NULL AND created_at >= ?5`
     )
-    .bind(id, now, actor.name, reason)
+    .bind(id, now, actor.name, reason, since)
     .run();
   return getSale(db, id);
 };

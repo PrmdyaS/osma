@@ -40,7 +40,8 @@ Every push to `main` deploys again. A new file in `migrations/` is **not** appli
 ## Notes
 
 - Online only; there is no offline mode.
-- Net profit = revenue − delivery commission − COGS − expenses. COGS is the flat cost typed on each product size and add-on.
+- Dashboard shows Gross Profit (revenue − COGS) for Today, Last 7 days, Last 30 days and typed dates, and Net Profit (revenue − COGS − expenses) for This month. Delivery commission is shown separately and taken off neither.
+- Cashflow counts delivery sales after commission, on the day of the sale.
 - Stock tracking is switched off for now. Its database tables remain, unused.
 - A login address is derived from the name, so names are unique and capitals do not matter.
 - Times are stored in milliseconds and shown in WIB.

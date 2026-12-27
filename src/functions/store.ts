@@ -1,10 +1,12 @@
 import { env } from "cloudflare:workers";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { periodStart } from "@/domain/time";
+import { CASH_CATEGORIES, EXPENSE_CATEGORIES } from "@/domain/cash";
+import { periodKey, periodStart } from "@/domain/time";
 import type { Catalog } from "@/domain/types";
 import { CHANNELS, ICE_LEVELS, SIZES, SUGAR_LEVELS } from "@/domain/types";
 import * as books from "@/server/bookkeeping";
+import * as cash from "@/server/cashflow";
 import * as catalog from "@/server/catalog";
 import * as sales from "@/server/sales";
 import { requireOwner, requireUser } from "./guard";
@@ -73,18 +75,37 @@ export const submitSale = createServerFn({ method: "POST" })
     return me.role === "owner" ? sale : { ...sale, cogs: 0, commission: 0 };
   });
 
+const startOfToday = () => periodStart(periodKey(Date.now(), "daily"));
+
+/** Cashiers get today's Sales only, without costs, whatever range they ask for. */
 export const getSales = createServerFn({ method: "GET" })
   .validator(range)
   .handler(async ({ data }) => {
-    await requireOwner();
-    return sales.listSales(env.DB, data.from, data.to);
+    const me = await requireUser();
+    if (me.role === "owner") {
+      return sales.listSales(env.DB, data.from, data.to);
+    }
+    const today = startOfToday();
+    const list = await sales.listSales(env.DB, today, today + 86_400_000);
+    return list.map((sale) => ({ ...sale, cogs: 0, commission: 0 }));
   });
 
 export const voidSale = createServerFn({ method: "POST" })
   .validator(z.object({ id, reason: text }))
   .handler(async ({ data }) => {
-    const me = await requireOwner();
-    await sales.voidSale(env.DB, me, data.id, data.reason, Date.now());
+    const me = await requireUser();
+    const since = me.role === "owner" ? 0 : startOfToday();
+    const sale = await sales.voidSale(
+      env.DB,
+      me,
+      data.id,
+      data.reason,
+      Date.now(),
+      since
+    );
+    if (!sale?.voidedAt) {
+      throw new Error("Only today's sales can be voided. Ask the Owner.");
+    }
   });
 
 export const saveProduct = createServerFn({ method: "POST" })
@@ -175,7 +196,7 @@ export const addExpense = createServerFn({ method: "POST" })
     z.object({
       id,
       spentAt: z.number(),
-      category: text,
+      category: z.enum(EXPENSE_CATEGORIES),
       note: z.string().max(200),
       amount: money.positive(),
     })
@@ -216,4 +237,37 @@ export const getReport = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     await requireOwner();
     return books.buildReport(env.DB, data);
+  });
+
+const dates = z
+  .object({ from: z.iso.date(), to: z.iso.date() })
+  .refine(({ from, to }) => from <= to, "The From date is after the To date");
+
+export const getCashflow = createServerFn({ method: "GET" })
+  .validator(dates)
+  .handler(async ({ data }) => {
+    await requireOwner();
+    return cash.buildCashflow(env.DB, data);
+  });
+
+export const addCashEntry = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id,
+      at: z.number(),
+      category: z.enum(CASH_CATEGORIES),
+      note: z.string().max(200),
+      amount: money.positive(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const me = await requireOwner();
+    await cash.addCashEntry(env.DB, me, data);
+  });
+
+export const removeCashEntry = createServerFn({ method: "POST" })
+  .validator(z.object({ id }))
+  .handler(async ({ data }) => {
+    await requireOwner();
+    await cash.removeCashEntry(env.DB, data.id);
   });

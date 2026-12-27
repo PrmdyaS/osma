@@ -47,7 +47,8 @@ export interface Totals {
   cups: number;
   discount: number;
   expenses: number;
-  profit: number;
+  grossProfit: number;
+  netProfit: number;
   revenue: number;
   sales: number;
 }
@@ -88,12 +89,11 @@ const empty = (): Totals => ({
   cogs: 0,
   cups: 0,
   expenses: 0,
-  profit: 0,
+  grossProfit: 0,
+  netProfit: 0,
 });
-const profitOf = (item: Totals) =>
-  item.revenue - item.commission - item.cogs - item.expenses;
 
-/** Everything is limited to the date range. Profit is revenue minus commission, COGS and Expenses. */
+/** Everything is limited to the date range. Gross profit is revenue minus COGS; net profit also takes off Expenses. */
 export const buildReport = async (
   db: Database,
   { period, from, to }: ReportQuery
@@ -159,7 +159,8 @@ export const buildReport = async (
     }
   }
   for (const item of [totals, ...buckets.values()]) {
-    item.profit = profitOf(item);
+    item.grossProfit = item.revenue - item.cogs;
+    item.netProfit = item.grossProfit - item.expenses;
   }
 
   return {

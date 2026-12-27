@@ -13,8 +13,9 @@ const authClient = createAuthClient();
 
 const LINKS = [
   { to: "/", label: "Cashier", owner: false },
-  { to: "/sales", label: "Sales", owner: true },
+  { to: "/sales", label: "Sales", owner: false },
   { to: "/dashboard", label: "Dashboard", owner: true },
+  { to: "/cashflow", label: "Cashflow", owner: true },
   { to: "/expenses", label: "Expenses", owner: true },
   { to: "/menu", label: "Menu", owner: true },
   { to: "/promos", label: "Promos", owner: true },

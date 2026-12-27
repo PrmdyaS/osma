@@ -65,6 +65,7 @@ function Cashier() {
   const [promoId, setPromoId] = useState<string | null>(null);
   const [cash, setCash] = useState("");
   const [orderId, setOrderId] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [done, setDone] = useState<SaleRecord | null>(null);
   const [last, setLast] = useState<SaleRecord | null>(null);
   const { run, pending, error } = useAction();
@@ -129,6 +130,7 @@ function Cashier() {
           cart: sellable as never,
         },
       });
+      setReviewing(false);
       setDone(result);
       setLast(result);
       setCart([]);
@@ -367,21 +369,87 @@ function Cashier() {
               )}
             </>
           )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
           <Button
             disabled={!priced || (needsCash && received < total)}
-            loading={pending}
-            onClick={charge}
+            onClick={() => setReviewing(true)}
             size="lg"
           >
             Complete sale
           </Button>
         </aside>
       </div>
+
+      {reviewing && priced && (
+        <Dialog
+          description={`${CHANNEL_LABEL[channel]} · ${channel === "booth" ? (payment === "cash" ? "Cash" : "QRIS") : "Paid through the app"}`}
+          footer={
+            <>
+              <Button onClick={() => setReviewing(false)} variant="secondary">
+                Back
+              </Button>
+              <Button loading={pending} onClick={charge}>
+                Confirm sale
+              </Button>
+            </>
+          }
+          onOpenChange={(next) => !next && setReviewing(false)}
+          open
+          title="Confirm order"
+        >
+          <div className="summary" data-testid="summary">
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {priced.lines.map((line, index) => (
+              <div className="line" key={index}>
+                <div>
+                  <strong>
+                    {line.quantity} x {line.productName} ({line.size})
+                  </strong>
+                  <div className="muted">
+                    {[...line.addonNames, `${line.sugar} sugar`, line.ice].join(
+                      " · "
+                    )}
+                  </div>
+                </div>
+                <span className="num">
+                  {rupiah(line.unitPrice * line.quantity)}
+                </span>
+              </div>
+            ))}
+            {priced.discount > 0 && (
+              <>
+                <div className="total">
+                  <span>Subtotal</span>
+                  <span className="num">{rupiah(priced.subtotal)}</span>
+                </div>
+                <div className="total">
+                  <span>{priced.promoName}</span>
+                  <span className="num">-{rupiah(priced.discount)}</span>
+                </div>
+              </>
+            )}
+            <div className="total">
+              <span>Total ({priced.cups} cups)</span>
+              <span className="big">{rupiah(total)}</span>
+            </div>
+            {needsCash && (
+              <>
+                <div className="total">
+                  <span>Cash received</span>
+                  <span className="num">{rupiah(received)}</span>
+                </div>
+                <div className="total">
+                  <span>Change</span>
+                  <strong className="num">{rupiah(received - total)}</strong>
+                </div>
+              </>
+            )}
+          </div>
+        </Dialog>
+      )}
 
       {draft && draftProduct && (
         <Dialog

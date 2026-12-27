@@ -1,9 +1,12 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  getRouteApi,
+  useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 import { downloadCsv } from "@/components/csv";
-import { ownerOnly } from "@/components/owner-only";
 import { Receipt } from "@/components/receipt";
 import { Badge } from "@/components/ui/badge-clean";
 import { Button } from "@/components/ui/button-clean";
@@ -20,7 +23,6 @@ import type { SaleRecord } from "@/server/sales";
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
 export const Route = createFileRoute("/_app/sales")({
-  beforeLoad: ownerOnly,
   validateSearch: z.object({
     from: z.string().regex(DAY).optional(),
     to: z.string().regex(DAY).optional(),
@@ -41,6 +43,7 @@ export const Route = createFileRoute("/_app/sales")({
   component: Sales,
 });
 
+const app = getRouteApi("/_app");
 const itemsOf = (sale: SaleRecord) =>
   sale.lines.map(
     (line) =>
@@ -50,6 +53,8 @@ const itemsOf = (sale: SaleRecord) =>
 function Sales() {
   const { from, to, sales } = Route.useLoaderData();
   const router = useRouter();
+  const { me } = app.useLoaderData();
+  const owner = me.role === "owner";
   const [printing, setPrinting] = useState<SaleRecord | null>(null);
   const [voiding, setVoiding] = useState<SaleRecord | null>(null);
   const [reason, setReason] = useState("");
@@ -96,27 +101,31 @@ function Sales() {
     <>
       <div className="head">
         <h1>Sales</h1>
-        <div className="row end">
-          <TextField
-            label="From"
-            onChange={(event) => pick({ from: event.target.value })}
-            type="date"
-            value={from}
-          />
-          <TextField
-            label="To"
-            onChange={(event) => pick({ to: event.target.value })}
-            type="date"
-            value={to}
-          />
-          <Button
-            disabled={sales.length === 0}
-            onClick={exportCsv}
-            variant="secondary"
-          >
-            Export CSV
-          </Button>
-        </div>
+        {owner ? (
+          <div className="row end">
+            <TextField
+              label="From"
+              onChange={(event) => pick({ from: event.target.value })}
+              type="date"
+              value={from}
+            />
+            <TextField
+              label="To"
+              onChange={(event) => pick({ to: event.target.value })}
+              type="date"
+              value={to}
+            />
+            <Button
+              disabled={sales.length === 0}
+              onClick={exportCsv}
+              variant="secondary"
+            >
+              Export CSV
+            </Button>
+          </div>
+        ) : (
+          <p className="muted">Today's sales</p>
+        )}
       </div>
       <p className="muted">
         {valid.length} sales · {valid.reduce((sum, sale) => sum + sale.cups, 0)}{" "}
@@ -168,7 +177,10 @@ function Sales() {
                         Print
                       </Button>
                       {sale.voidedAt ? (
-                        <Badge tone="danger">Void: {sale.voidReason}</Badge>
+                        <Badge tone="danger">
+                          Void: {sale.voidReason}
+                          {sale.voidedBy ? ` · ${sale.voidedBy}` : ""}
+                        </Badge>
                       ) : (
                         <Button
                           onClick={() => {
@@ -191,7 +203,7 @@ function Sales() {
       )}
       {voiding && (
         <Dialog
-          description={`${rupiah(voiding.total)} leaves the revenue and profit. The record is kept.`}
+          description={`${rupiah(voiding.total)} leaves the revenue and profit. The record is kept with your name and reason.`}
           footer={
             <>
               <Button onClick={() => setVoiding(null)} variant="secondary">

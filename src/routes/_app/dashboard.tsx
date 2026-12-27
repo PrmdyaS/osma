@@ -25,14 +25,41 @@ import { getReport } from "@/functions/store";
 
 const day = z.iso.date().optional().catch(undefined);
 const MAX_SPAN = 731 * 86_400_000;
+const VIEWS = ["today", "7d", "30d", "month"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LABEL: Record<View, string> = {
+  today: "Today",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  month: "This month",
+};
 
-/** Fills in the last 30 days, and repairs a backwards or oversized range. */
-const rangeOf = (search: { from?: string; to?: string }) => {
-  const to = search.to ?? dayKey(Date.now());
-  const from = search.from ?? dayKey(periodStart(to), 29);
-  const [first, last] = from <= to ? [from, to] : [to, from];
+interface Search {
+  from?: string;
+  to?: string;
+  view?: View;
+}
+
+/** A preset when one is chosen, typed dates otherwise, and today when neither is. */
+const rangeOf = ({ view, from, to }: Search) => {
+  const today = dayKey(Date.now());
+  if (view || !(from || to)) {
+    const chosen = view ?? "today";
+    const start = {
+      today,
+      "7d": dayKey(Date.now(), 6),
+      "30d": dayKey(Date.now(), 29),
+      month: `${today.slice(0, 8)}01`,
+    }[chosen];
+    return { view: chosen, from: start, to: today };
+  }
+  const [first, last] = [from ?? to ?? today, to ?? today].sort() as [
+    string,
+    string,
+  ];
   const earliest = periodStart(last) - MAX_SPAN;
   return {
+    view: null,
     from: periodStart(first) < earliest ? dayKey(earliest) : first,
     to: last,
   };
@@ -42,16 +69,21 @@ export const Route = createFileRoute("/_app/dashboard")({
   beforeLoad: ownerOnly,
   validateSearch: z.object({
     period: z.enum(["daily", "weekly", "monthly"]).optional().catch(undefined),
+    view: z.enum(VIEWS).optional().catch(undefined),
     from: day,
     to: day,
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const query = {
-      period: deps.period ?? ("daily" as Period),
-      ...rangeOf(deps),
+    const period = deps.period ?? ("daily" as Period);
+    const { view, from, to } = rangeOf(deps);
+    return {
+      period,
+      view,
+      from,
+      to,
+      report: await getReport({ data: { period, from, to } }),
     };
-    return { ...query, report: await getReport({ data: query }) };
   },
   component: Dashboard,
 });
@@ -63,16 +95,6 @@ const PAYMENT_LABEL: Record<Payment, string> = {
 };
 const short = (value: number) =>
   Intl.NumberFormat("en-US", { notation: "compact" }).format(value);
-
-const presets = () => {
-  const today = dayKey(Date.now());
-  return [
-    { label: "Today", from: today, to: today },
-    { label: "Last 7 days", from: dayKey(Date.now(), 6), to: today },
-    { label: "Last 30 days", from: dayKey(Date.now(), 29), to: today },
-    { label: "This month", from: `${today.slice(0, 8)}01`, to: today },
-  ];
-};
 
 function Breakdown({
   title,
@@ -115,29 +137,29 @@ function Breakdown({
 }
 
 function Dashboard() {
-  const { period, from, to, report } = Route.useLoaderData();
+  const { period, view, from, to, report } = Route.useLoaderData();
   const router = useRouter();
   // Charts need the real width, so they render in the browser only
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const { totals } = report;
-  const show = (patch: { from?: string; period?: Period; to?: string }) =>
-    router.navigate({
-      to: "/dashboard",
-      search: { period, from, to, ...patch },
-    });
+  const show = (search: Search & { period?: Period }) =>
+    router.navigate({ to: "/dashboard", search: { period, ...search } });
+  // Only This month takes Expenses off; a day or a few days would be skewed by a monthly bill
+  const profit = view === "month" ? "netProfit" : "grossProfit";
+  const profitLabel = view === "month" ? "Net Profit" : "Gross Profit";
 
   const headline = [
     ["Revenue", rupiah(totals.revenue)],
-    ["Net profit", rupiah(totals.profit)],
+    [profitLabel, rupiah(totals[profit])],
   ];
   const details = [
     ["Cups sold", String(totals.cups)],
     ["Sales", String(totals.sales)],
     ["COGS", rupiah(totals.cogs)],
-    ["Commission", rupiah(totals.commission)],
+    ["Commission Delivery App", rupiah(totals.commission)],
     ["Expenses", rupiah(totals.expenses)],
-    ["Promo discounts", rupiah(totals.discount)],
+    ["Promo Spend", rupiah(totals.discount)],
   ];
   const stat = ([label, value]: string[]) => (
     <div className="panel" data-testid={label} key={label}>
@@ -152,7 +174,9 @@ function Dashboard() {
         <h1>Dashboard</h1>
         <SegmentedControl<Period>
           aria-label="Chart grouping"
-          onChange={(next) => show({ period: next })}
+          onChange={(next) =>
+            show(view ? { view, period: next } : { from, to, period: next })
+          }
           options={[
             { value: "daily", label: "Daily" },
             { value: "weekly", label: "Weekly" },
@@ -165,7 +189,7 @@ function Dashboard() {
         <TextField
           label="From"
           onChange={(event) =>
-            event.target.value && show({ from: event.target.value })
+            event.target.value && show({ from: event.target.value, to })
           }
           type="date"
           value={from}
@@ -173,20 +197,18 @@ function Dashboard() {
         <TextField
           label="To"
           onChange={(event) =>
-            event.target.value && show({ to: event.target.value })
+            event.target.value && show({ from, to: event.target.value })
           }
           type="date"
           value={to}
         />
-        {presets().map((preset) => (
+        {VIEWS.map((item) => (
           <Button
-            key={preset.label}
-            onClick={() => show({ from: preset.from, to: preset.to })}
-            variant={
-              preset.from === from && preset.to === to ? "primary" : "secondary"
-            }
+            key={item}
+            onClick={() => show({ view: item })}
+            variant={item === view ? "primary" : "secondary"}
           >
-            {preset.label}
+            {VIEW_LABEL[item]}
           </Button>
         ))}
       </div>
@@ -195,7 +217,7 @@ function Dashboard() {
       {mounted && (
         <div className="two">
           <section className="panel">
-            <h2>Revenue and net profit</h2>
+            <h2>Revenue and {profitLabel.toLowerCase()}</h2>
             <ResponsiveContainer height={260} width="100%">
               <BarChart data={report.buckets}>
                 <CartesianGrid stroke="#e8e4da" vertical={false} />

@@ -9,7 +9,7 @@ The person with full control over the menu, promos, finances and cashier account
 _Avoid_: Admin
 
 **Cashier**:
-The staff member who enters Sales at the booth, and does nothing else in the app.
+The staff member who enters Sales at the booth, and can reprint or Void that day's Sales.
 _Avoid_: User, customer
 
 **Sale**:
@@ -41,8 +41,24 @@ A Promo that takes a percentage or a Rupiah amount off a whole Sale.
 Where a Sale comes from: the Booth, GoFood, GrabFood or ShopeeFood.
 
 **Void**:
-The Owner cancelling a wrongly entered Sale; it stays on record and leaves every total.
+Cancelling a wrongly entered Sale; it stays on record, with who did it and why, and leaves every total. A Cashier can only Void that day's Sales.
 _Avoid_: Delete
 
 **Expense**:
-A running cost such as rent or salary. Drink ingredients are not Expenses; COGS covers them.
+A cost the Owner records, either OPEX or CAPEX. Drink ingredients are not Expenses; COGS covers them.
+
+**OPEX**:
+A day-to-day running cost, such as rent or salary.
+
+**CAPEX**:
+Buying equipment or another lasting asset.
+
+**Gross Profit**:
+Revenue minus COGS.
+
+**Net Profit**:
+Gross Profit minus Expenses, shown for the current month. Delivery commission is not taken off.
+
+**Cash Entry**:
+Money in or out that is neither a Sale nor an Expense, such as an ingredient purchase, capital or a loan.
+_Avoid_: Transaction
