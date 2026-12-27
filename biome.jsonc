@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/react",
+    "ultracite/biome/tanstack"
+  ],
+  // Vendored AffectUI source and generated files are kept as upstream ships them
+  "files": {
+    "includes": [
+      "!src/components/ui",
+      "!src/routeTree.gen.ts",
+      "!dist",
+      "!e2e/screenshots"
+    ]
+  },
+  "linter": {
+    "rules": {
+      // Conditions here are booleans or objects, so `&&` cannot print a stray 0
+      "suspicious": {
+        "noLeakedRender": "off",
+        "noArrayIndexKey": "off",
+        "useBaseline": "off"
+      },
+      "correctness": { "useImageSize": "off" },
+      "complexity": { "noExcessiveCognitiveComplexity": "off" },
+      "style": { "noNestedTernary": "off", "noNonNullAssertion": "off" },
+      // Test adapters run statements one at a time on purpose
+      "performance": { "noAwaitInLoops": "off" }
+    }
+  }
+}

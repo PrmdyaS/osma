@@ -1,0 +1,8 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.output
+.tanstack
+*.log
+e2e/screenshots

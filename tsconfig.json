@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "bun"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": [
+    "src",
+    "vite.config.ts",
+    "worker-configuration.d.ts",
+    ".cloudflare/types"
+  ]
+}
