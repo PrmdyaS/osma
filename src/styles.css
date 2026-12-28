@@ -6,6 +6,15 @@
   --orange: #f38821;
   --orange-deep: #a34f00;
   --navy: #1e2d3d;
+  --ink: var(--navy);
+  --selected: var(--navy);
+  --on-selected: #fff;
+  --hero: var(--navy);
+  --chart-profit: var(--navy);
+  --cup-line: var(--navy);
+  --tea-base: #fff;
+  --error-ink: #93260f;
+  --error-bg: #fde5df;
   --milk: #fbf3e6;
   --foam: #fffdf9;
   --peach: #ffe6c7;
@@ -17,7 +26,7 @@
   --body: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   /* AffectUI reads these */
   --aui-font: var(--body);
-  --aui-ink: var(--navy);
+  --aui-ink: var(--ink);
   --aui-muted: var(--muted);
   --aui-primary: var(--orange);
   --aui-on-primary: var(--navy);
@@ -27,6 +36,26 @@
   --aui-focus: var(--orange);
   --aui-radius: 14px;
   --aui-radius-lg: 24px;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --ink: #f6ecdc;
+  --milk: #10171f;
+  --foam: #18222e;
+  --peach: #4a3420;
+  --line: #2b3949;
+  --line-strong: #43566b;
+  --muted: #a3b0be;
+  --orange-deep: #ffab52;
+  --selected: #ffc857;
+  --on-selected: var(--navy);
+  --hero: #22354a;
+  --chart-profit: #ffc857;
+  --cup-line: #f6ecdc;
+  --tea-base: #18222e;
+  --error-ink: #ffb4a3;
+  --error-bg: #46211b;
+  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -37,7 +66,7 @@ body {
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
-  color: var(--navy);
+  color: var(--ink);
   background: var(--milk);
 }
 h1,
@@ -77,7 +106,7 @@ button {
   min-height: 42px;
   padding: 9px 17px;
   font-weight: 600;
-  color: var(--navy);
+  color: var(--ink);
   cursor: pointer;
   background: var(--foam);
   border: 1.5px solid var(--line-strong);
@@ -85,9 +114,9 @@ button {
 }
 .choice button[aria-pressed="true"] {
   font-weight: 800;
-  color: #fff;
-  background: var(--navy);
-  border-color: var(--navy);
+  color: var(--on-selected);
+  background: var(--selected);
+  border-color: var(--selected);
 }
 .cup {
   display: block;
@@ -167,6 +196,10 @@ button {
   padding: 26px;
 }
 
+:root[data-theme="dark"] .nav {
+  border: 1.5px solid var(--line);
+}
+
 /* ---------- Layout helpers ---------- */
 .head {
   display: flex;
@@ -223,8 +256,8 @@ fieldset.panel {
 }
 .error {
   padding: 11px 16px;
-  color: #93260f;
-  background: #fde5df;
+  color: var(--error-ink);
+  background: var(--error-bg);
   border-radius: 16px;
 }
 .center {
@@ -262,7 +295,7 @@ fieldset.panel {
 }
 .headline .panel:first-child {
   color: #fff;
-  background: var(--navy);
+  background: var(--hero);
 }
 .headline .panel:first-child .muted {
   color: #c5cfda;
@@ -271,6 +304,7 @@ fieldset.panel {
   color: var(--petal);
 }
 .headline .panel:last-child {
+  color: var(--navy);
   background: var(--orange);
 }
 .headline .panel:last-child .muted {
@@ -331,7 +365,7 @@ th.right {
 .field select {
   min-height: 40px;
   padding: 0 14px;
-  color: var(--navy);
+  color: var(--ink);
   background: var(--foam);
   border: 1.5px solid var(--line-strong);
   border-radius: 14px;
@@ -365,6 +399,10 @@ html body .ui-tfc {
   --h: 42px;
 }
 
+html[data-theme="dark"] body .ui-tfc__box {
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
 /* ---------- Cashier ---------- */
 .pos {
   display: grid;
@@ -378,7 +416,7 @@ html body .ui-tfc {
   gap: 6px;
   align-items: flex-start;
   padding: 8px 8px 14px;
-  color: var(--navy);
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
   background: var(--foam);
@@ -399,7 +437,7 @@ html body .ui-tfc {
   place-items: center;
   width: 100%;
   padding: 8px 0 6px;
-  background: color-mix(in srgb, var(--tea) 28%, #fff);
+  background: color-mix(in srgb, var(--tea) 28%, var(--tea-base));
   border-radius: 20px;
 }
 .tile-art .cup {
@@ -419,11 +457,11 @@ html body .ui-tfc {
 }
 .cup-line {
   fill: none;
-  stroke: var(--navy);
+  stroke: var(--cup-line);
   stroke-width: 2.5;
 }
 .cup-lid {
-  fill: var(--navy);
+  fill: var(--cup-line);
 }
 .cup-straw {
   fill: none;
@@ -481,7 +519,7 @@ html body .ui-tfc {
   width: 34px;
   height: 34px;
   font-weight: 800;
-  color: var(--navy);
+  color: var(--ink);
   cursor: pointer;
   background: var(--peach);
   border: 0;
@@ -494,17 +532,21 @@ html body .ui-tfc {
 
 /* ---------- Sign in ---------- */
 .auth {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   min-height: 100dvh;
 }
 .auth-brand {
+  /* Always orange, so its cups keep the navy outline in dark mode */
+  --cup-line: var(--navy);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 36px;
   margin: 12px;
   overflow: hidden;
+  color: var(--navy);
   background: var(--orange);
   border-radius: 36px;
 }
@@ -550,7 +592,7 @@ html body .ui-tfc {
   rotate: 8deg;
 }
 .auth-cups .cup-straw {
-  stroke: var(--foam);
+  stroke: #fffdf9;
 }
 .auth-form {
   align-self: center;
@@ -560,6 +602,26 @@ html body .ui-tfc {
 }
 .auth-form h1 {
   margin-bottom: 6px;
+}
+
+.auth-theme {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--foam);
+  border: 1.5px solid var(--line);
+  border-radius: 99px;
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted);
 }
 
 /* ---------- Smaller screens ---------- */
@@ -691,6 +753,11 @@ html body .ui-tfc {
   .auth {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
+  }
+  .auth-theme {
+    position: static;
+    justify-self: end;
+    margin: 12px 12px 0;
   }
   .auth-brand {
     padding: 22px;

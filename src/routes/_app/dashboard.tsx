@@ -88,6 +88,12 @@ export const Route = createFileRoute("/_app/dashboard")({
   component: Dashboard,
 });
 
+const TOOLTIP = {
+  background: "var(--foam)",
+  border: "1.5px solid var(--line)",
+  borderRadius: 14,
+  color: "var(--ink)",
+};
 const PAYMENT_LABEL: Record<Payment, string> = {
   cash: "Cash",
   qris: "QRIS",
@@ -220,14 +226,17 @@ function Dashboard() {
             <h2>Revenue and {profitLabel.toLowerCase()}</h2>
             <ResponsiveContainer height={260} width="100%">
               <BarChart data={report.buckets}>
-                <CartesianGrid stroke="#f0e3cf" vertical={false} />
+                <CartesianGrid stroke="var(--line)" vertical={false} />
                 <XAxis
                   dataKey="key"
                   fontSize={11}
                   tickFormatter={(key: string) => key.slice(5)}
                 />
                 <YAxis fontSize={11} tickFormatter={short} width={44} />
-                <Tooltip formatter={(value) => rupiah(Number(value))} />
+                <Tooltip
+                  contentStyle={TOOLTIP}
+                  formatter={(value) => rupiah(Number(value))}
+                />
                 <Legend />
                 <Bar
                   dataKey="revenue"
@@ -237,7 +246,7 @@ function Dashboard() {
                 />
                 <Bar
                   dataKey="profit"
-                  fill="#1e2d3d"
+                  fill="var(--chart-profit)"
                   name="Net profit"
                   radius={[8, 8, 0, 0]}
                 />
@@ -248,14 +257,14 @@ function Dashboard() {
             <h2>Cups sold</h2>
             <ResponsiveContainer height={260} width="100%">
               <BarChart data={report.buckets}>
-                <CartesianGrid stroke="#f0e3cf" vertical={false} />
+                <CartesianGrid stroke="var(--line)" vertical={false} />
                 <XAxis
                   dataKey="key"
                   fontSize={11}
                   tickFormatter={(key: string) => key.slice(5)}
                 />
                 <YAxis allowDecimals={false} fontSize={11} width={34} />
-                <Tooltip />
+                <Tooltip contentStyle={TOOLTIP} />
                 <Bar
                   dataKey="cups"
                   fill="#f38821"

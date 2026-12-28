@@ -17,6 +17,7 @@ import {
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getMe, needsSetup } from "@/functions/account";
 import { getCatalog } from "@/functions/store";
 
@@ -72,6 +73,7 @@ function Shell() {
           )
         )}
         <div className="spacer" />
+        <ThemeToggle />
         <button onClick={signOut} type="button">
           <LogOut aria-hidden="true" size={20} />
           <span>Sign out ({me.name})</span>

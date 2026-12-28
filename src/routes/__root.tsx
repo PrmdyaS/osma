@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/plus-jakarta-sans";
+import { THEME_SCRIPT } from "@/components/theme-toggle";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -17,6 +18,7 @@ export const Route = createRootRoute({
       { title: "POSPERAM · OSMA" },
       { name: "robots", content: "noindex" },
     ],
+    scripts: [{ children: THEME_SCRIPT }],
     links: [
       { rel: "stylesheet", href: styles },
       { rel: "icon", href: "/osma-mark.png" },
@@ -35,7 +37,8 @@ export const Route = createRootRoute({
 
 function Document({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script sets data-theme before React takes over
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
