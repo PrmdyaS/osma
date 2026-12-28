@@ -5,6 +5,8 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/plus-jakarta-sans";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -16,10 +18,6 @@ export const Route = createRootRoute({
       { name: "robots", content: "noindex" },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: "https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap",
-      },
       { rel: "stylesheet", href: styles },
       { rel: "icon", href: "/osma-mark.png" },
     ],

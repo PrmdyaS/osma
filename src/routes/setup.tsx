@@ -1,4 +1,5 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { formValues, useAction } from "@/components/use-action";
@@ -35,9 +36,8 @@ function Setup() {
   };
 
   return (
-    <main className="center">
-      <form className="panel auth stack" method="post" onSubmit={submit}>
-        <img alt="OSMA Osmanthus Tea" src="/osma-logo.jpg" />
+    <AuthShell>
+      <form className="stack" method="post" onSubmit={submit}>
         <h1>Create the Owner account</h1>
         {error && (
           <p className="error" role="alert">
@@ -70,6 +70,6 @@ function Setup() {
           Create account
         </Button>
       </form>
-    </main>
+    </AuthShell>
   );
 }

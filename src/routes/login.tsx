@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
 import { useState } from "react";
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { loginEmail } from "@/domain/login";
@@ -54,9 +55,8 @@ function Login() {
   };
 
   return (
-    <main className="center">
-      <form className="panel auth stack" method="post" onSubmit={submit}>
-        <img alt="OSMA Osmanthus Tea" src="/osma-logo.jpg" />
+    <AuthShell>
+      <form className="stack" method="post" onSubmit={submit}>
         <h1>Sign in to POSPERAM</h1>
         {error && (
           <p className="error" role="alert">
@@ -75,6 +75,6 @@ function Login() {
           Sign in
         </Button>
       </form>
-    </main>
+    </AuthShell>
   );
 }

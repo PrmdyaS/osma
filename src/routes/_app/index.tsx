@@ -1,5 +1,6 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
+import { CupArt, flavourOf } from "@/components/cup-art";
 import { Receipt } from "@/components/receipt";
 import { Button } from "@/components/ui/button-clean";
 import { Checkbox } from "@/components/ui/checkbox-clean";
@@ -188,8 +189,20 @@ function Cashier() {
                       onClick={() => open(product)}
                       type="button"
                     >
+                      <span
+                        className="tile-art"
+                        style={
+                          {
+                            "--tea": flavourOf(`${product.name} ${category}`),
+                          } as React.CSSProperties
+                        }
+                      >
+                        <CupArt
+                          colour={flavourOf(`${product.name} ${category}`)}
+                        />
+                      </span>
                       <strong>{product.name}</strong>
-                      <span>
+                      <span className="tile-price">
                         {SIZES.flatMap((size) => {
                           const config = product.sizes[size];
                           return config
@@ -206,7 +219,11 @@ function Cashier() {
           ))}
         </div>
 
-        <aside aria-label="Current order" className="panel order stack">
+        <aside
+          aria-label="Current order"
+          className="panel order stack"
+          id="order"
+        >
           <div className="head">
             <h2>Current order</h2>
             {priced && (
@@ -223,7 +240,12 @@ function Cashier() {
               </Button>
             )}
           </div>
-          {!priced && <p className="muted">Tap a drink to add it.</p>}
+          {!priced && (
+            <div className="order-empty">
+              <CupArt colour="#f6ac3d" />
+              <p className="muted">Tap a drink to add it.</p>
+            </div>
+          )}
           {priced?.lines.map((line, index) => (
             <div className="line" key={index}>
               <div>
@@ -379,6 +401,15 @@ function Cashier() {
         </aside>
       </div>
 
+      {priced && (
+        <a className="view-order" href="#order">
+          <span>
+            View order · {priced.cups} {priced.cups === 1 ? "cup" : "cups"}
+          </span>
+          <span>{rupiah(total)}</span>
+        </a>
+      )}
+
       {reviewing && priced && (
         <Dialog
           description={`${CHANNEL_LABEL[channel]} · ${channel === "booth" ? (payment === "cash" ? "Cash" : "QRIS") : "Paid through the app"}`}
@@ -432,7 +463,9 @@ function Cashier() {
               </>
             )}
             <div className="total">
-              <span>Total ({priced.cups} cups)</span>
+              <span>
+                Total ({priced.cups} {priced.cups === 1 ? "cup" : "cups"})
+              </span>
               <span className="big">{rupiah(total)}</span>
             </div>
             {needsCash && (

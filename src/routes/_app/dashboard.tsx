@@ -220,7 +220,7 @@ function Dashboard() {
             <h2>Revenue and {profitLabel.toLowerCase()}</h2>
             <ResponsiveContainer height={260} width="100%">
               <BarChart data={report.buckets}>
-                <CartesianGrid stroke="#e8e4da" vertical={false} />
+                <CartesianGrid stroke="#f0e3cf" vertical={false} />
                 <XAxis
                   dataKey="key"
                   fontSize={11}
@@ -233,13 +233,13 @@ function Dashboard() {
                   dataKey="revenue"
                   fill="#f38821"
                   name="Revenue"
-                  radius={[4, 4, 0, 0]}
+                  radius={[8, 8, 0, 0]}
                 />
                 <Bar
                   dataKey="profit"
                   fill="#1e2d3d"
                   name="Net profit"
-                  radius={[4, 4, 0, 0]}
+                  radius={[8, 8, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -248,7 +248,7 @@ function Dashboard() {
             <h2>Cups sold</h2>
             <ResponsiveContainer height={260} width="100%">
               <BarChart data={report.buckets}>
-                <CartesianGrid stroke="#e8e4da" vertical={false} />
+                <CartesianGrid stroke="#f0e3cf" vertical={false} />
                 <XAxis
                   dataKey="key"
                   fontSize={11}
@@ -260,7 +260,7 @@ function Dashboard() {
                   dataKey="cups"
                   fill="#f38821"
                   name="Cups"
-                  radius={[4, 4, 0, 0]}
+                  radius={[8, 8, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>

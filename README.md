@@ -45,5 +45,5 @@ Every push to `main` deploys again. A new file in `migrations/` is **not** appli
 - Stock tracking is switched off for now. Its database tables remain, unused.
 - A login address is derived from the name, so names are unique and capitals do not matter.
 - Times are stored in milliseconds and shown in WIB.
-- Satoshi loads from Fontshare. AffectUI components are copied from its repository (MIT, see `src/components/ui/AFFECTUI-LICENSE`).
+- Fonts: Bricolage Grotesque (headings) and Plus Jakarta Sans (text), bundled with the app. Icons from Lucide. AffectUI components are copied from its repository (MIT, see `src/components/ui/AFFECTUI-LICENSE`).
 - The receipt is laid out for 58 mm paper and printed through the browser's print dialog.

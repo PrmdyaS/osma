@@ -6,20 +6,31 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
+import {
+  ArrowLeftRight,
+  ChartColumn,
+  CupSoda,
+  LogOut,
+  ReceiptText,
+  Tag,
+  Users,
+  UtensilsCrossed,
+  Wallet,
+} from "lucide-react";
 import { getMe, needsSetup } from "@/functions/account";
 import { getCatalog } from "@/functions/store";
 
 const authClient = createAuthClient();
 
 const LINKS = [
-  { to: "/", label: "Cashier", owner: false },
-  { to: "/sales", label: "Sales", owner: false },
-  { to: "/dashboard", label: "Dashboard", owner: true },
-  { to: "/cashflow", label: "Cashflow", owner: true },
-  { to: "/expenses", label: "Expenses", owner: true },
-  { to: "/menu", label: "Menu", owner: true },
-  { to: "/promos", label: "Promos", owner: true },
-  { to: "/team", label: "Team", owner: true },
+  { to: "/", label: "Cashier", icon: CupSoda, owner: false },
+  { to: "/sales", label: "Sales", icon: ReceiptText, owner: false },
+  { to: "/dashboard", label: "Dashboard", icon: ChartColumn, owner: true },
+  { to: "/cashflow", label: "Cashflow", icon: ArrowLeftRight, owner: true },
+  { to: "/expenses", label: "Expenses", icon: Wallet, owner: true },
+  { to: "/menu", label: "Menu", icon: UtensilsCrossed, owner: true },
+  { to: "/promos", label: "Promos", icon: Tag, owner: true },
+  { to: "/team", label: "Team", icon: Users, owner: true },
 ] as const;
 
 export const Route = createFileRoute("/_app")({
@@ -55,13 +66,15 @@ function Shell() {
         {LINKS.filter((link) => me.role === "owner" || !link.owner).map(
           (link) => (
             <Link activeOptions={{ exact: true }} key={link.to} to={link.to}>
-              {link.label}
+              <link.icon aria-hidden="true" size={20} />
+              <span>{link.label}</span>
             </Link>
           )
         )}
         <div className="spacer" />
         <button onClick={signOut} type="button">
-          Sign out ({me.name})
+          <LogOut aria-hidden="true" size={20} />
+          <span>Sign out ({me.name})</span>
         </button>
       </nav>
       <main className="page">
