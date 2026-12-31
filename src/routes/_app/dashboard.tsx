@@ -11,10 +11,10 @@ import {
   YAxis,
 } from "recharts";
 import { z } from "zod";
+import { DateField } from "@/components/date-field";
 import { ownerOnly } from "@/components/owner-only";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { SegmentedControl } from "@/components/ui/segmented-control-clean";
-import { TextField } from "@/components/ui/text-field-clean";
 import { rupiah } from "@/domain/money";
 import type { Period } from "@/domain/time";
 import {
@@ -182,37 +182,25 @@ function Dashboard() {
       <div className="row end">
         {view === "custom" ? (
           <>
-            <TextField
+            <DateField
               label="From"
-              onChange={(event) =>
-                event.target.value &&
-                show({ view, date, from: event.target.value, to })
-              }
+              onPick={(next) => show({ view, date, from: next, to })}
               type="date"
               value={from}
             />
-            <TextField
+            <DateField
               label="To"
-              onChange={(event) =>
-                event.target.value &&
-                show({ view, date, from, to: event.target.value })
-              }
+              onPick={(next) => show({ view, date, from, to: next })}
               type="date"
               value={to}
             />
           </>
         ) : (
-          <TextField
+          <DateField
             label={DATE_LABEL[view]}
-            onChange={(event) => {
-              const { value } = event.target;
-              if (value) {
-                show({
-                  view,
-                  date: view === "monthly" ? `${value}-01` : value,
-                });
-              }
-            }}
+            onPick={(next) =>
+              show({ view, date: view === "monthly" ? `${next}-01` : next })
+            }
             type={view === "monthly" ? "month" : "date"}
             value={view === "monthly" ? date.slice(0, 7) : date}
           />

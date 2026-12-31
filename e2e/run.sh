@@ -129,7 +129,12 @@ q find role radio click --name "Custom"; settle 2
 check "custom has two dates" "$(ab eval "document.querySelectorAll('input[type=date]').length")" "2"
 check "custom is gross" "$(headline)" "Revenue,Gross Profit"
 check "custom keeps the month on screen" "$(stat_of Revenue)" "Rp 58,800"
-fill "From" 2020-01-01; settle 2; fill "To" 2020-01-31; settle 2
+# Types month, day and year key by key, as a person does
+type_date() { q eval "document.querySelectorAll('input[type=date]')[$1].focus()"; for k in $(echo "$2" | grep -o .); do q press "$k"; sleep 0.3; done; settle 2; }
+# Start near the dates to be typed: a range longer than two years is shortened
+go "/dashboard?view=custom&from=2020-03-01&to=2020-03-31"
+type_date 0 01012020; type_date 1 01312020
+check "typed dates stay as typed" "$(ab eval "[...document.querySelectorAll('input[type=date]')].map(i => i.value).join()" | tr -d '"')" "2020-01-01,2020-01-31"
 check "typed range is empty" "$(stat_of Revenue)" "Rp 0"
 q screenshot "$SHOTS/dashboard-custom.png"
 go "/dashboard?view=monthly&date=2020-01-15"
