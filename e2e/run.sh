@@ -125,6 +125,13 @@ q find role radio click --name "Monthly"; settle 2; check "monthly is net" "$(he
 check "net profit" "$(stat_of 'Net Profit')" "Rp 24,800"
 check "monthly picker is a month" "$(ab eval "document.querySelectorAll('input[type=month]').length")" "1"
 q screenshot "$SHOTS/dashboard-monthly.png"
+q find role radio click --name "Custom"; settle 2
+check "custom has two dates" "$(ab eval "document.querySelectorAll('input[type=date]').length")" "2"
+check "custom is gross" "$(headline)" "Revenue,Gross Profit"
+check "custom keeps the month on screen" "$(stat_of Revenue)" "Rp 58,800"
+fill "From" 2020-01-01; settle 2; fill "To" 2020-01-31; settle 2
+check "typed range is empty" "$(stat_of Revenue)" "Rp 0"
+q screenshot "$SHOTS/dashboard-custom.png"
 go "/dashboard?view=monthly&date=2020-01-15"
 check "other dates are empty" "$(stat_of Revenue)" "Rp 0"
 

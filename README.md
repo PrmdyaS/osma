@@ -40,7 +40,7 @@ Every push to `main` deploys again. A new file in `migrations/` is **not** appli
 ## Notes
 
 - Online only; there is no offline mode.
-- Dashboard has Daily, Weekly (Monday to Sunday) and Monthly views of a chosen date. Daily and Weekly show Gross Profit (revenue − COGS); Monthly shows Net Profit (revenue − COGS − expenses). Delivery commission is shown separately and taken off neither.
+- Dashboard has Daily, Weekly (Monday to Sunday) and Monthly views of a chosen date, plus Custom (From and To, shows Gross Profit). Daily and Weekly show Gross Profit (revenue − COGS); Monthly shows Net Profit (revenue − COGS − expenses). Delivery commission is shown separately and taken off neither.
 - Cashflow counts delivery sales after commission, on the day of the sale.
 - Stock tracking is switched off for now. Its database tables remain, unused.
 - A login address is derived from the name, so names are unique and capitals do not matter.

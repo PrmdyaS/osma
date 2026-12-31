@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  customRange,
   dayKey,
   formatTimestamp,
   periodKey,
@@ -49,5 +50,16 @@ test("a chosen date covers its day, its Monday to Sunday week, or its month", ()
   expect(viewRange("monthly", "2028-02-10")).toEqual({
     from: "2028-02-01",
     to: "2028-02-29",
+  });
+});
+
+test("a custom range is put in order and kept within two years", () => {
+  expect(customRange("2026-12-31", "2026-12-01")).toEqual({
+    from: "2026-12-01",
+    to: "2026-12-31",
+  });
+  expect(customRange("2020-01-01", "2026-12-31")).toEqual({
+    from: "2024-12-30",
+    to: "2026-12-31",
   });
 });

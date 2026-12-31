@@ -79,3 +79,18 @@ export const viewRange = (
     to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10),
   };
 };
+
+const MAX_SPAN = 731 * DAY;
+
+/** Two typed dates, oldest first, no further apart than a report allows. */
+export const customRange = (
+  first: string,
+  second: string
+): { from: string; to: string } => {
+  const [from, to] = [first, second].sort() as [string, string];
+  const earliest = periodStart(to) - MAX_SPAN;
+  return {
+    from: periodStart(from) < earliest ? dayKey(earliest) : from,
+    to,
+  };
+};

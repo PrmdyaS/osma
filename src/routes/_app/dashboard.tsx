@@ -17,12 +17,19 @@ import { SegmentedControl } from "@/components/ui/segmented-control-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { rupiah } from "@/domain/money";
 import type { Period } from "@/domain/time";
-import { dayKey, formatTimestamp, periodStart, viewRange } from "@/domain/time";
+import {
+  customRange,
+  dayKey,
+  formatTimestamp,
+  periodStart,
+  viewRange,
+} from "@/domain/time";
 import type { Payment } from "@/domain/types";
 import { CHANNEL_LABEL } from "@/domain/types";
 import { getReport } from "@/functions/store";
 
-const VIEWS = ["daily", "weekly", "monthly"] as const;
+const VIEWS = ["daily", "weekly", "monthly", "custom"] as const;
+type View = (typeof VIEWS)[number];
 const DATE_LABEL: Record<Period, string> = {
   daily: "Date",
   weekly: "Any day in the week",
@@ -36,12 +43,17 @@ export const Route = createFileRoute("/_app/dashboard")({
   validateSearch: z.object({
     view: z.enum(VIEWS).optional().catch(undefined),
     date: z.iso.date().optional().catch(undefined),
+    from: z.iso.date().optional().catch(undefined),
+    to: z.iso.date().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const view: Period = deps.view ?? "daily";
+    const view: View = deps.view ?? "daily";
     const date = deps.date ?? dayKey(Date.now());
-    const { from, to } = viewRange(view, date);
+    const { from, to } =
+      view === "custom"
+        ? customRange(deps.from ?? date, deps.to ?? date)
+        : viewRange(view, date);
     return {
       view,
       date,
@@ -115,9 +127,13 @@ function Dashboard() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const { totals } = report;
-  const show = (search: { date: string; view: Period }) =>
-    router.navigate({ to: "/dashboard", search });
-  // Only Monthly takes Expenses off; a day or a week would be skewed by a monthly bill
+  const show = (search: {
+    date: string;
+    from?: string;
+    to?: string;
+    view: View;
+  }) => router.navigate({ to: "/dashboard", search });
+  // Only Monthly takes Expenses off; other ranges would be skewed by a monthly bill
   const profit = view === "monthly" ? "netProfit" : "grossProfit";
   const profitLabel = view === "monthly" ? "Net Profit" : "Gross Profit";
 
@@ -144,32 +160,63 @@ function Dashboard() {
     <>
       <div className="head">
         <h1>Dashboard</h1>
-        <SegmentedControl<Period>
+        <SegmentedControl<View>
           aria-label="Report view"
-          onChange={(next) => show({ view: next, date })}
+          onChange={(next) =>
+            // Custom starts from the dates already on screen
+            show(
+              next === "custom"
+                ? { view: next, date, from, to }
+                : { view: next, date }
+            )
+          }
           options={[
             { value: "daily", label: "Daily" },
             { value: "weekly", label: "Weekly" },
             { value: "monthly", label: "Monthly" },
+            { value: "custom", label: "Custom" },
           ]}
           value={view}
         />
       </div>
       <div className="row end">
-        <TextField
-          label={DATE_LABEL[view]}
-          onChange={(event) => {
-            const { value } = event.target;
-            if (value) {
-              show({
-                view,
-                date: view === "monthly" ? `${value}-01` : value,
-              });
-            }
-          }}
-          type={view === "monthly" ? "month" : "date"}
-          value={view === "monthly" ? date.slice(0, 7) : date}
-        />
+        {view === "custom" ? (
+          <>
+            <TextField
+              label="From"
+              onChange={(event) =>
+                event.target.value &&
+                show({ view, date, from: event.target.value, to })
+              }
+              type="date"
+              value={from}
+            />
+            <TextField
+              label="To"
+              onChange={(event) =>
+                event.target.value &&
+                show({ view, date, from, to: event.target.value })
+              }
+              type="date"
+              value={to}
+            />
+          </>
+        ) : (
+          <TextField
+            label={DATE_LABEL[view]}
+            onChange={(event) => {
+              const { value } = event.target;
+              if (value) {
+                show({
+                  view,
+                  date: view === "monthly" ? `${value}-01` : value,
+                });
+              }
+            }}
+            type={view === "monthly" ? "month" : "date"}
+            value={view === "monthly" ? date.slice(0, 7) : date}
+          />
+        )}
         <p className="muted" data-testid="range">
           {from === to
             ? readable(from)
