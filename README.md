@@ -1,4 +1,4 @@
-# POSPERAM
+# OSMA
 
 Cashier and bookkeeping web app for OSMA artisan milk tea.
 
@@ -30,8 +30,8 @@ The e2e script expects `SETUP_TOKEN=local-setup` (or export `SETUP_TOKEN`).
 
 ## Deploy (Cloudflare Workers Builds)
 
-1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `posperam`. Choose a `workers.dev` subdomain if asked.
-2. Worker name `posperam`, build command `bun run build`, deploy command `npx wrangler deploy`.
+1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `osma`. Choose a `workers.dev` subdomain if asked.
+2. Worker name `osma`, build command `bun run build`, deploy command `npx wrangler deploy`.
 3. After the first deploy: Settings → Variables and Secrets → add two **secrets**: `BETTER_AUTH_SECRET` (32+ random characters) and `SETUP_TOKEN` (your own passphrase).
 4. Open the `workers.dev` URL and create the Owner account.
 
@@ -40,7 +40,7 @@ Every push to `main` deploys again. A new file in `migrations/` is **not** appli
 ## Notes
 
 - Online only; there is no offline mode.
-- Dashboard shows Gross Profit (revenue − COGS) for Today, Last 7 days, Last 30 days and typed dates, and Net Profit (revenue − COGS − expenses) for This month. Delivery commission is shown separately and taken off neither.
+- Dashboard has Daily, Weekly (Monday to Sunday) and Monthly views of a chosen date. Daily and Weekly show Gross Profit (revenue − COGS); Monthly shows Net Profit (revenue − COGS − expenses). Delivery commission is shown separately and taken off neither.
 - Cashflow counts delivery sales after commission, on the day of the sale.
 - Stock tracking is switched off for now. Its database tables remain, unused.
 - A login address is derived from the name, so names are unique and capitals do not matter.

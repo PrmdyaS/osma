@@ -12,77 +12,43 @@ import {
 } from "recharts";
 import { z } from "zod";
 import { ownerOnly } from "@/components/owner-only";
-import { Button } from "@/components/ui/button-clean";
 import { EmptyState } from "@/components/ui/empty-state-clean";
 import { SegmentedControl } from "@/components/ui/segmented-control-clean";
 import { TextField } from "@/components/ui/text-field-clean";
 import { rupiah } from "@/domain/money";
 import type { Period } from "@/domain/time";
-import { dayKey, periodStart } from "@/domain/time";
+import { dayKey, formatTimestamp, periodStart, viewRange } from "@/domain/time";
 import type { Payment } from "@/domain/types";
 import { CHANNEL_LABEL } from "@/domain/types";
 import { getReport } from "@/functions/store";
 
-const day = z.iso.date().optional().catch(undefined);
-const MAX_SPAN = 731 * 86_400_000;
-const VIEWS = ["today", "7d", "30d", "month"] as const;
-type View = (typeof VIEWS)[number];
-const VIEW_LABEL: Record<View, string> = {
-  today: "Today",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-  month: "This month",
+const VIEWS = ["daily", "weekly", "monthly"] as const;
+const DATE_LABEL: Record<Period, string> = {
+  daily: "Date",
+  weekly: "Any day in the week",
+  monthly: "Month",
 };
-
-interface Search {
-  from?: string;
-  to?: string;
-  view?: View;
-}
-
-/** A preset when one is chosen, typed dates otherwise, and today when neither is. */
-const rangeOf = ({ view, from, to }: Search) => {
-  const today = dayKey(Date.now());
-  if (view || !(from || to)) {
-    const chosen = view ?? "today";
-    const start = {
-      today,
-      "7d": dayKey(Date.now(), 6),
-      "30d": dayKey(Date.now(), 29),
-      month: `${today.slice(0, 8)}01`,
-    }[chosen];
-    return { view: chosen, from: start, to: today };
-  }
-  const [first, last] = [from ?? to ?? today, to ?? today].sort() as [
-    string,
-    string,
-  ];
-  const earliest = periodStart(last) - MAX_SPAN;
-  return {
-    view: null,
-    from: periodStart(first) < earliest ? dayKey(earliest) : first,
-    to: last,
-  };
-};
+const readable = (date: string) =>
+  formatTimestamp(periodStart(date)).split(",")[0];
 
 export const Route = createFileRoute("/_app/dashboard")({
   beforeLoad: ownerOnly,
   validateSearch: z.object({
-    period: z.enum(["daily", "weekly", "monthly"]).optional().catch(undefined),
     view: z.enum(VIEWS).optional().catch(undefined),
-    from: day,
-    to: day,
+    date: z.iso.date().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const period = deps.period ?? ("daily" as Period);
-    const { view, from, to } = rangeOf(deps);
+    const view: Period = deps.view ?? "daily";
+    const date = deps.date ?? dayKey(Date.now());
+    const { from, to } = viewRange(view, date);
     return {
-      period,
       view,
+      date,
       from,
       to,
-      report: await getReport({ data: { period, from, to } }),
+      // The charts always show one bar per day of the chosen range
+      report: await getReport({ data: { period: "daily", from, to } }),
     };
   },
   component: Dashboard,
@@ -143,17 +109,17 @@ function Breakdown({
 }
 
 function Dashboard() {
-  const { period, view, from, to, report } = Route.useLoaderData();
+  const { view, date, from, to, report } = Route.useLoaderData();
   const router = useRouter();
   // Charts need the real width, so they render in the browser only
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const { totals } = report;
-  const show = (search: Search & { period?: Period }) =>
-    router.navigate({ to: "/dashboard", search: { period, ...search } });
-  // Only This month takes Expenses off; a day or a few days would be skewed by a monthly bill
-  const profit = view === "month" ? "netProfit" : "grossProfit";
-  const profitLabel = view === "month" ? "Net Profit" : "Gross Profit";
+  const show = (search: { date: string; view: Period }) =>
+    router.navigate({ to: "/dashboard", search });
+  // Only Monthly takes Expenses off; a day or a week would be skewed by a monthly bill
+  const profit = view === "monthly" ? "netProfit" : "grossProfit";
+  const profitLabel = view === "monthly" ? "Net Profit" : "Gross Profit";
 
   const headline = [
     ["Revenue", rupiah(totals.revenue)],
@@ -179,44 +145,36 @@ function Dashboard() {
       <div className="head">
         <h1>Dashboard</h1>
         <SegmentedControl<Period>
-          aria-label="Chart grouping"
-          onChange={(next) =>
-            show(view ? { view, period: next } : { from, to, period: next })
-          }
+          aria-label="Report view"
+          onChange={(next) => show({ view: next, date })}
           options={[
             { value: "daily", label: "Daily" },
             { value: "weekly", label: "Weekly" },
             { value: "monthly", label: "Monthly" },
           ]}
-          value={period}
+          value={view}
         />
       </div>
       <div className="row end">
         <TextField
-          label="From"
-          onChange={(event) =>
-            event.target.value && show({ from: event.target.value, to })
-          }
-          type="date"
-          value={from}
+          label={DATE_LABEL[view]}
+          onChange={(event) => {
+            const { value } = event.target;
+            if (value) {
+              show({
+                view,
+                date: view === "monthly" ? `${value}-01` : value,
+              });
+            }
+          }}
+          type={view === "monthly" ? "month" : "date"}
+          value={view === "monthly" ? date.slice(0, 7) : date}
         />
-        <TextField
-          label="To"
-          onChange={(event) =>
-            event.target.value && show({ from, to: event.target.value })
-          }
-          type="date"
-          value={to}
-        />
-        {VIEWS.map((item) => (
-          <Button
-            key={item}
-            onClick={() => show({ view: item })}
-            variant={item === view ? "primary" : "secondary"}
-          >
-            {VIEW_LABEL[item]}
-          </Button>
-        ))}
+        <p className="muted" data-testid="range">
+          {from === to
+            ? readable(from)
+            : `${readable(from)} to ${readable(to)}`}
+        </p>
       </div>
       <div className="headline">{headline.map(stat)}</div>
       <div className="details">{details.map(stat)}</div>
@@ -245,9 +203,9 @@ function Dashboard() {
                   radius={[8, 8, 0, 0]}
                 />
                 <Bar
-                  dataKey="profit"
+                  dataKey={profit}
                   fill="var(--chart-profit)"
-                  name="Net profit"
+                  name={profitLabel}
                   radius={[8, 8, 0, 0]}
                 />
               </BarChart>

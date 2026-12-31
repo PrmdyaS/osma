@@ -4,6 +4,7 @@ import {
   Outlet,
   redirect,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
 import {
@@ -17,6 +18,7 @@ import {
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
+import { PageLoader } from "@/components/page-loader";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getMe, needsSetup } from "@/functions/account";
 import { getCatalog } from "@/functions/store";
@@ -52,6 +54,11 @@ export const Route = createFileRoute("/_app")({
 function Shell() {
   const { me } = Route.useLoaderData();
   const router = useRouter();
+  // The old page stays up while the next one loads; a reload of the same address does not count
+  const moving = useRouterState({
+    select: (state) =>
+      state.isLoading && state.location.href !== state.resolvedLocation?.href,
+  });
   const signOut = async () => {
     await authClient.signOut();
     await router.navigate({ to: "/login" });
@@ -62,7 +69,7 @@ function Shell() {
       <nav aria-label="Main" className="nav">
         <div className="brand">
           <img alt="" src="/osma-mark.png" />
-          <span>POSPERAM</span>
+          <span>OSMA</span>
         </div>
         {LINKS.filter((link) => me.role === "owner" || !link.owner).map(
           (link) => (
@@ -79,7 +86,8 @@ function Shell() {
           <span>Sign out ({me.name})</span>
         </button>
       </nav>
-      <main className="page">
+      <main aria-busy={moving} className="page">
+        {moving && <PageLoader />}
         <Outlet />
       </main>
     </div>

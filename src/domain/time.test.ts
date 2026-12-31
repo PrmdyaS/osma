@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { dayKey, formatTimestamp, periodKey, periodsBetween } from "./time";
+import {
+  dayKey,
+  formatTimestamp,
+  periodKey,
+  periodsBetween,
+  viewRange,
+} from "./time";
 
 const late = Date.UTC(2026, 11, 31, 18, 30, 5); // 1 Jan 2027 01:30:05 WIB
 
@@ -29,4 +35,19 @@ test("lists the periods inside a date range without gaps", () => {
     "2027-01",
   ]);
   expect(dayKey(late, 1)).toBe("2026-12-31");
+});
+
+test("a chosen date covers its day, its Monday to Sunday week, or its month", () => {
+  expect(viewRange("daily", "2026-12-31")).toEqual({
+    from: "2026-12-31",
+    to: "2026-12-31",
+  });
+  expect(viewRange("weekly", "2027-01-03")).toEqual({
+    from: "2026-12-28",
+    to: "2027-01-03",
+  });
+  expect(viewRange("monthly", "2028-02-10")).toEqual({
+    from: "2028-02-01",
+    to: "2028-02-29",
+  });
 });

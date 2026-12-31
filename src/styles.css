@@ -200,6 +200,64 @@ button {
   border: 1.5px solid var(--line);
 }
 
+/* ---------- Page loader: a cup that fills while the next page is on its way ---------- */
+.loader {
+  position: fixed;
+  inset: 0 0 0 236px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--foam) 88%, transparent);
+  backdrop-filter: blur(3px);
+  /* A quick page change never shows it */
+  animation: loader-in 0.18s ease 0.12s both;
+}
+.loader svg {
+  width: 88px;
+  animation: loader-bob 1.2s ease-in-out infinite;
+}
+.loader-tea {
+  animation: loader-fill 1.6s ease-in-out infinite;
+}
+.loader-pearl {
+  animation: loader-pearl 0.8s ease-in-out infinite alternate;
+}
+.loader-pearl:nth-of-type(2) {
+  animation-delay: 0.2s;
+}
+.loader-pearl:nth-of-type(3) {
+  animation-delay: 0.4s;
+}
+@keyframes loader-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes loader-bob {
+  50% {
+    transform: translateY(-6px) rotate(-4deg);
+  }
+}
+@keyframes loader-fill {
+  0% {
+    transform: translateY(62px);
+  }
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes loader-pearl {
+  to {
+    transform: translateY(-7px);
+  }
+}
+
 /* ---------- Layout helpers ---------- */
 .head {
   display: flex;
@@ -629,6 +687,9 @@ html[data-theme="dark"] body .ui-tfc__box {
   .shell {
     grid-template-columns: 96px minmax(0, 1fr);
   }
+  .loader {
+    left: 108px;
+  }
   .nav {
     padding: 14px 6px;
     border-radius: 24px;
@@ -727,6 +788,9 @@ html[data-theme="dark"] body .ui-tfc__box {
   .nav .spacer {
     display: none;
   }
+  .loader {
+    left: 0;
+  }
   .page {
     padding: 16px 14px 160px;
   }
@@ -773,6 +837,11 @@ html[data-theme="dark"] body .ui-tfc__box {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .loader svg,
+  .loader-tea,
+  .loader-pearl {
+    animation: none !important;
+  }
   * {
     transition: none !important;
   }

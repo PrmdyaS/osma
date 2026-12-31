@@ -1,4 +1,4 @@
-# POSPERAM
+# OSMA
 
 Cashier and bookkeeping for OSMA, an artisan milk tea outlet.
 

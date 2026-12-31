@@ -3,7 +3,7 @@
 #   rm -rf .wrangler/state && bun run db:migrate:local && bun run dev   (in another terminal)
 #   bun run test:e2e
 BASE="${BASE_URL:-http://localhost:3000}"
-SESSION="${AGENT_BROWSER_SESSION:-posperam-e2e}"
+SESSION="${AGENT_BROWSER_SESSION:-osma-e2e}"
 TOKEN="${SETUP_TOKEN:-local-setup}"
 SHOTS="${SHOTS:-e2e/screenshots}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT=10000
@@ -37,7 +37,7 @@ q set viewport 1180 820
 echo "# Owner setup and sign in with a name"
 go /setup
 fill "Your name" "Owner Osma"; fill "Password" owner-pass-123; fill "Setup token" "$TOKEN"
-btn "Create account"; see "owner account created" "Sign in to POSPERAM"
+btn "Create account"; see "owner account created" "Sign in to OSMA"
 check "no email field" "$(ab eval "document.querySelectorAll('input[type=email]').length")" "0"
 login "owner osma" owner-pass-123; see "owner signed in" "Current order"
 check "owner menu" "$(nav)" "Cashier,Sales,Dashboard,Cashflow,Expenses,Menu,Promos,Team"
@@ -68,7 +68,7 @@ btn "Add cashier"; see "cashier created" "Disable"
 in_row "Sari" 0; fill "Name" "Sari Dewi"; btn "Save account"; see "cashier renamed" "Sari Dewi"
 
 echo "# Cashier: one page only, sells with a promo"
-press "Sign out"; see "owner signed out" "Sign in to POSPERAM"
+press "Sign out"; see "owner signed out" "Sign in to OSMA"
 login "Sari Dewi" cashier-pass-123; see "cashier signed in with new name" "Current order"
 check "cashier menu" "$(nav)" "Cashier,Sales"
 for page in dashboard cashflow expenses menu promos team; do
@@ -103,30 +103,37 @@ in_row "qris" 0; check "cashier can reprint" "$(ab eval 'window.printed === true
 in_row "qris" 1; fill "Reason" "Customer cancelled"; btn "Void sale"; see "cashier void recorded" "Void: Customer cancelled · Sari Dewi"
 
 echo "# Owner: expense, dashboard, date range, void"
-press "Sign out"; see "cashier signed out" "Sign in to POSPERAM"
+press "Sign out"; see "cashier signed out" "Sign in to OSMA"
 login "Owner Osma" owner-pass-123; see "owner back" "Current order"
 go /expenses; pick "Category" "OPEX"; fill "Amount" 5000; fill "Note" "Ice"; btn "Add expense"; see "expense listed" "Rp 5,000"
 check "only OPEX and CAPEX" "$(ab eval "[...document.querySelectorAll('select[name=category] option')].map(o => o.textContent).join()" | tr -d '"')" "OPEX,CAPEX"
 headline() { ab eval "[...document.querySelectorAll('.headline .muted')].map(e => e.textContent).join()" | tr -d '"'; }
 go /dashboard
-check "opens on Today" "$(headline)" "Revenue,Gross Profit"
-check "today is today" "$(ab eval "const [a, b] = document.querySelectorAll('input[type=date]'); a.value === b.value")" "true"
+check "opens on Daily" "$(headline)" "Revenue,Gross Profit"
+check "daily picker is a date" "$(ab eval "document.querySelectorAll('input[type=date]').length")" "1"
+check "old range buttons are gone" "$(ab eval "/Last 7 days|Last 30 days|This month/.test(document.body.innerText)")" "false"
 check "revenue" "$(stat_of Revenue)" "Rp 58,800"
 check "COGS" "$(stat_of COGS)" "Rp 29,000"
 check "delivery commission" "$(stat_of 'Commission Delivery App')" "Rp 3,960"
 check "promo spend" "$(stat_of 'Promo Spend')" "Rp 20,200"
 check "gross profit" "$(stat_of 'Gross Profit')" "Rp 29,800"
-btn "Last 7 days"; settle; check "7 days is gross" "$(headline)" "Revenue,Gross Profit"
-btn "Last 30 days"; settle; check "30 days is gross" "$(headline)" "Revenue,Gross Profit"
-btn "This month"; settle; check "month is net" "$(headline)" "Revenue,Net Profit"
-check "net profit" "$(stat_of 'Net Profit')" "Rp 24,800"
 settle 2; check "charts drawn" "$(ab eval "document.querySelectorAll('.recharts-rectangle').length > 0")" "true"
 q screenshot "$SHOTS/dashboard.png"
-q find role radio click --name "Weekly"; settle 2; check "weekly keeps totals" "$(stat_of Revenue)" "Rp 58,800"
-q find role radio click --name "Monthly"; settle 2; check "monthly keeps the view" "$(headline)" "Revenue,Net Profit"
-go "/dashboard?from=2020-01-01&to=2020-01-31"
+q find role radio click --name "Weekly"; settle 2; check "weekly is gross" "$(headline)" "Revenue,Gross Profit"
+check "weekly revenue" "$(stat_of Revenue)" "Rp 58,800"
+q find role radio click --name "Monthly"; settle 2; check "monthly is net" "$(headline)" "Revenue,Net Profit"
+check "net profit" "$(stat_of 'Net Profit')" "Rp 24,800"
+check "monthly picker is a month" "$(ab eval "document.querySelectorAll('input[type=month]').length")" "1"
+q screenshot "$SHOTS/dashboard-monthly.png"
+go "/dashboard?view=monthly&date=2020-01-15"
 check "other dates are empty" "$(stat_of Revenue)" "Rp 0"
-check "typed dates are gross" "$(headline)" "Revenue,Gross Profit"
+
+echo "# Loading animation on a slow page change"
+go /
+q eval "const real = window.fetch; window.fetch = (...args) => new Promise((done) => setTimeout(done, 1500)).then(() => real(...args)); document.querySelector('nav a[href=\"/sales\"]').click()"
+settle 0.6; check "loader while waiting" "$(ab eval "document.querySelectorAll('.loader').length")" "1"
+q screenshot "$SHOTS/loader.png"
+settle 6; check "loader gone after" "$(ab eval "document.querySelectorAll('.loader').length")" "0"
 
 echo "# Cashflow"
 go /cashflow
@@ -144,7 +151,7 @@ check "profit after void" "$(stat_of 'Gross Profit')" "Rp 17,000"
 
 echo "# Owner changes own password"
 go /team; btn "My account"; fill "Current password" owner-pass-123; fill "New password" owner-pass-456; btn "Save account"
-press "Sign out"; see "signed out again" "Sign in to POSPERAM"
+press "Sign out"; see "signed out again" "Sign in to OSMA"
 login "Owner Osma" owner-pass-456; see "new password works" "Current order"
 
 echo "# Phone layout"

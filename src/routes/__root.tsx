@@ -15,7 +15,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "POSPERAM · OSMA" },
+      { title: "OSMA" },
       { name: "robots", content: "noindex" },
     ],
     scripts: [{ children: THEME_SCRIPT }],

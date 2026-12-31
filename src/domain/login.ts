@@ -8,5 +8,5 @@ export const NAME_HINT = "2-30 letters, numbers, spaces, dots, dashes";
 export const loginEmail = (name: string): string => {
   const bytes = new TextEncoder().encode(name.trim().toLowerCase());
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
-  return `${hex.join("")}@posperam.local`;
+  return `${hex.join("")}@osma.local`;
 };

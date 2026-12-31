@@ -57,7 +57,7 @@ function Login() {
   return (
     <AuthShell>
       <form className="stack" method="post" onSubmit={submit}>
-        <h1>Sign in to POSPERAM</h1>
+        <h1>Sign in to OSMA</h1>
         {error && (
           <p className="error" role="alert">
             {error}

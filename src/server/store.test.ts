@@ -187,5 +187,5 @@ test("existing accounts get the same login address from the migration", async ()
     .prepare("SELECT lower(hex(lower(trim(?)))) AS hex")
     .bind(" Owner Osma ")
     .first<{ hex: string }>();
-  expect(`${row?.hex}@posperam.local`).toBe(loginEmail(" Owner Osma "));
+  expect(`${row?.hex}@osma.local`).toBe(loginEmail(" Owner Osma "));
 });

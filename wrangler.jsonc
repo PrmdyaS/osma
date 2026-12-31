@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "posperam",
+  "name": "osma",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
@@ -8,8 +8,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "posperam",
-      "database_id": "7128e673-d353-4014-b3c9-59d00773b71b",
+      "database_name": "osma",
+      "database_id": "b7b16beb-79c8-4c74-973a-3d65285c2a0c",
       "migrations_dir": "migrations"
     }
   ]

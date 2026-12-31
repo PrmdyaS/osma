@@ -59,3 +59,23 @@ export const periodsBetween = (
 /** The YYYY-MM-DD day, in WIB, that is `days` before the one containing `ms`. */
 export const dayKey = (ms: number, days = 0): string =>
   periodKey(ms - days * DAY, "daily");
+
+/** The first and last day shown for a date: itself, its Monday to Sunday week, or its month. */
+export const viewRange = (
+  view: Period,
+  date: string
+): { from: string; to: string } => {
+  if (view === "daily") {
+    return { from: date, to: date };
+  }
+  if (view === "weekly") {
+    const from = periodKey(periodStart(date), "weekly");
+    return { from, to: dayKey(periodStart(from), -6) };
+  }
+  const [year, month] = date.split("-").map(Number) as [number, number];
+  return {
+    from: `${date.slice(0, 7)}-01`,
+    // Day 0 of the next month is the last day of this one
+    to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10),
+  };
+};
